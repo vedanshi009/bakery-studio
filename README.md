@@ -117,6 +117,12 @@ If Playwright's managed server cleanup stalls on Windows, start the built app in
 
 Vitest runs deterministic rules and the actual SQL migration using PGlite, with a minimal test model of Supabase's auth/storage schemas and roles. This validates PostgreSQL transactions, relationships and access policies without Docker. It also exercises the notification and click handlers in the service worker against simulated APIs. Hosted Supabase testing remains a separate gate. Playwright runs against the production build in installed Chrome to check mobile layout, login redirects, manifest/worker resources, unauthenticated push rejection and service-worker activation with granted browser permission. To run the optional authenticated synthetic workflow, configure `.env.local` from the dedicated test project and set `E2E_OWNER_EMAIL` and `E2E_OWNER_PASSWORD` in your shell for the test account. The test creates synthetic data and attempts to close its test order. Never use a real owner account that contains live orders for these tests.
 
+When the two test credentials are stored in the Git-ignored `.env.local`, load them directly into Playwright without printing their values:
+
+```powershell
+node --env-file=.env.local node_modules/@playwright/test/cli.js test
+```
+
 ### Verification results for M1
 
 | Check | Result |
@@ -125,7 +131,8 @@ Vitest runs deterministic rules and the actual SQL migration using PGlite, with 
 | TypeScript | Passed |
 | Next.js production build | Passed |
 | Vitest | 17 passed across 3 test files (domain rules, embedded PostgreSQL grants and owner policies, service worker handlers) |
-| Playwright | 3 passed; 1 authenticated workflow skipped because no dedicated Supabase credentials were provided |
+| Hosted owner authentication, persistence and access | Passed; owner identity verified, initial seeded record counts matched, anonymous table reads and order RPC denied, protected metadata reads and direct owner order updates denied. The latest synthetic order had one customer, two cake prices of 80000 and 65025 paise, a 12550-paise delivery charge, a 157575-paise total, a completed requirement, cancelled status and an invalidated reminder. |
+| Playwright | 4 passed, including the previously skipped authenticated multi-cake workflow against `cakewalk-dev`. Verified customer search by name and normalized phone, customer reuse, order search, pending and agreed prices, pickup/delivery charges and totals, draft recovery, database persistence, cancellation and sign-out access restrictions. |
 | Actual Android lock-screen delivery | Pending owner phone and HTTPS test instance |
 
 An attempted Chrome DevTools push simulation in the headless desktop browser did not produce an observable displayed notification. The final tests verify the service worker's handler and browser activation separately. End-to-end provider/phone delivery remains unverified until the physical test below.

@@ -24,14 +24,14 @@ export async function login(_: string, form: FormData): Promise<string> {
     .eq("user_id", data.user.id)
     .maybeSingle();
   if (!account) {
-    await client.auth.signOut();
+    await client.auth.signOut({ scope: "local" });
     return "This account has no bakery access.";
   }
   redirect("/studio");
 }
 
 export async function logout() {
-  if (configured()) await (await serverClient()).auth.signOut();
+  if (configured()) await (await serverClient()).auth.signOut({ scope: "local" });
   redirect("/login");
 }
 
