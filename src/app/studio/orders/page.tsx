@@ -5,13 +5,12 @@ export default async function OrdersPage() {
   const orders = await listOrders();
   return (
     <>
-      <div className="page-heading row spread align-start">
+      <div className="page-heading orders-heading">
         <div>
           <h1>Orders</h1>
-          <p className="muted">Find every order and its details.</p>
         </div>
-        <Link className="secondary" href="/studio/orders/new">
-          + New
+        <Link className="primary" href="/studio/orders/new">
+          + New order
         </Link>
       </div>
       <OrderSearch orders={orders} />

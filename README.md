@@ -1,6 +1,6 @@
 # Cakewalk
 
-Mobile-first private order workspace for a single home baker. This phase uses synthetic data exclusively. The revised [PRD](Bakery_PRD.md) and [implementation plan](IMPLEMENTATION_PLAN.md) describe the approved scope and remaining milestones.
+Mobile-first private order workspace for a single home baker. Cakewalk uses bottom navigation and stacked forms on Android-sized screens, and a persistent sidebar, multi-column agenda, order list and preparation forms on wider desktops. Both layouts use the same components, routes, owner session and database. This phase uses synthetic data exclusively. The revised [PRD](Bakery_PRD.md) and [implementation plan](IMPLEMENTATION_PLAN.md) describe the approved scope and remaining milestones.
 
 ## Current phase
 
@@ -121,13 +121,14 @@ Update the baseline record after reconciliation. Check each remote project's act
 npm run lint
 npm run typecheck
 npm test
+npm run test:layout
 npm run build
 npm run test:e2e
 ```
 
 If Playwright's managed server cleanup stalls on Windows, start the built app in one terminal with `npm run start -- --hostname 127.0.0.1 --port 3100`; in a second PowerShell terminal set `$env:E2E_REUSE_SERVER='1'` and run `npm run test:e2e`. Stop the first terminal's app after the tests. This was the successfully completed browser test path in the initial Windows workspace.
 
-Vitest runs deterministic rules and the actual SQL migration using PGlite, with a minimal test model of Supabase's auth/storage schemas and roles. This validates PostgreSQL transactions, relationships and access policies without Docker. It also exercises the notification and click handlers in the service worker against simulated APIs. Hosted Supabase testing remains a separate gate. Playwright runs against the production build in installed Chrome to check mobile layout, login redirects, manifest/worker resources, unauthenticated push rejection and service-worker activation with granted browser permission. To run the optional authenticated synthetic workflow, configure `.env.local` from the dedicated test project and set `E2E_OWNER_EMAIL` and `E2E_OWNER_PASSWORD` in your shell for the test account. The test creates synthetic data and attempts to close its test order. Never use a real owner account that contains live orders for these tests.
+Vitest runs deterministic rules and the actual SQL migration using PGlite, with a minimal test model of Supabase's auth/storage schemas and roles. This validates PostgreSQL transactions, relationships and access policies without Docker. It also exercises the notification and click handlers in the service worker against simulated APIs. The responsive layout suite renders the actual owner pages with synthetic fixtures in installed Chrome at 320, 390, 768, 1000, 1280 and 1440px, covering Today, Orders, new/edit order and Settings. It checks navigation, columns, touch-size layout, sticky save placement, control presence and horizontal overflow. Hosted Supabase testing remains a separate gate. Playwright runs against the production build in installed Chrome to check mobile layout, login redirects, manifest/worker resources, unauthenticated push rejection and service-worker activation with granted browser permission. To run the optional authenticated synthetic workflow, configure `.env.local` from the dedicated test project and set `E2E_OWNER_EMAIL` and `E2E_OWNER_PASSWORD` in your shell for the test account. This test also resizes the same in-progress order between phone and desktop widths, creates synthetic data and attempts to close its test order. Never use a real owner account that contains live orders for these tests.
 
 When the two test credentials are stored in the Git-ignored `.env.local`, load them directly into Playwright without printing their values:
 
@@ -143,8 +144,9 @@ node --env-file=.env.local node_modules/@playwright/test/cli.js test
 | TypeScript | Passed |
 | Next.js production build | Passed |
 | Vitest | 17 passed across 3 test files (domain rules, embedded PostgreSQL grants and owner policies, service worker handlers) |
+| Responsive layout suite | 6 viewport cases passed across all five owner views using synthetic fixtures |
 | Hosted owner authentication, persistence and access | Passed; owner identity verified, initial seeded record counts matched, anonymous table reads and order RPC denied, protected metadata reads and direct owner order updates denied. The latest synthetic order had one customer, two cake prices of 80000 and 65025 paise, a 12550-paise delivery charge, a 157575-paise total, a completed requirement, cancelled status and an invalidated reminder. |
-| Playwright | 4 passed, including the previously skipped authenticated multi-cake workflow against `cakewalk-dev`. Verified customer search by name and normalized phone, customer reuse, order search, pending and agreed prices, pickup/delivery charges and totals, draft recovery, database persistence, cancellation and sign-out access restrictions. |
+| Playwright | 4 passed, including the previously skipped authenticated multi-cake workflow against `cakewalk-dev`. Verified customer search by name and normalized phone, customer reuse, order search, pending and agreed prices, pickup/delivery charges and totals, mobile/desktop resizing, draft recovery, database persistence, cancellation and sign-out access restrictions. |
 | Actual Android lock-screen delivery | Pending owner phone and HTTPS test instance |
 
 An attempted Chrome DevTools push simulation in the headless desktop browser did not produce an observable displayed notification. The final tests verify the service worker's handler and browser activation separately. End-to-end provider/phone delivery remains unverified until the physical test below.

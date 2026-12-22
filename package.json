@@ -10,6 +10,7 @@
     "lint": "eslint .",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
+    "test:layout": "vitest run --config vitest.layout.config.ts",
     "test:e2e": "playwright test",
     "push:keys": "web-push generate-vapid-keys"
   },

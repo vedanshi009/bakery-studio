@@ -183,7 +183,7 @@ function CakeEditor({
     });
   return (
     <section className="panel fields cake-editor">
-      <div className="row spread">
+      <div className="row spread cake-heading">
         <h2>Cake {index + 1}</h2>
         {canRemove && !disabled && (
           <button
@@ -195,192 +195,199 @@ function CakeEditor({
           </button>
         )}
       </div>
-      <div className="two-columns">
+      <div className="fields cake-details">
+        <div className="two-columns">
+          <label>
+            Flavour
+            <input
+              value={cake.flavour}
+              onChange={(e) => update({ flavour: e.target.value })}
+              placeholder="Chocolate"
+              maxLength={150}
+              disabled={disabled}
+            />
+          </label>
+          <label>
+            Weight (kg)
+            <input
+              type="number"
+              min="0.001"
+              step="0.001"
+              max="100"
+              inputMode="decimal"
+              value={cake.weight_kg ?? ""}
+              onChange={(e) =>
+                update({
+                  weight_kg:
+                    e.target.value === "" ? null : Number(e.target.value),
+                })
+              }
+              placeholder="0.5"
+              disabled={disabled}
+            />
+          </label>
+        </div>
         <label>
-          Flavour
+          Design / style
           <input
-            value={cake.flavour}
-            onChange={(e) => update({ flavour: e.target.value })}
-            placeholder="Chocolate"
-            maxLength={150}
+            value={cake.design}
+            onChange={(e) => update({ design: e.target.value })}
+            placeholder="Colours, theme, decoration"
+            maxLength={1000}
             disabled={disabled}
           />
         </label>
         <label>
-          Weight (kg)
+          Exact cake inscription
+          <input
+            value={cake.inscription}
+            onChange={(e) => update({ inscription: e.target.value })}
+            placeholder="Write exactly as requested"
+            maxLength={500}
+            disabled={disabled}
+          />
+        </label>
+        <label>
+          Special notes
+          <textarea
+            rows={2}
+            value={cake.notes}
+            onChange={(e) => update({ notes: e.target.value })}
+            placeholder="Dietary requests, details, questions"
+            maxLength={2000}
+            disabled={disabled}
+          />
+        </label>
+        <label>
+          Agreed cake price (₹)
           <input
             type="number"
-            min="0.001"
-            step="0.001"
-            max="100"
+            min="0"
+            step="0.01"
+            max="1000000"
             inputMode="decimal"
-            value={cake.weight_kg ?? ""}
-            onChange={(e) =>
-              update({
-                weight_kg:
-                  e.target.value === "" ? null : Number(e.target.value),
-              })
-            }
-            placeholder="0.5"
+            value={rupees(cake.price_paise)}
+            onChange={(e) => update({ price_paise: toPaise(e.target.value) })}
+            placeholder="Price pending"
             disabled={disabled}
           />
         </label>
       </div>
-      <label>
-        Design / style
-        <input
-          value={cake.design}
-          onChange={(e) => update({ design: e.target.value })}
-          placeholder="Colours, theme, decoration"
-          maxLength={1000}
-          disabled={disabled}
-        />
-      </label>
-      <label>
-        Exact cake inscription
-        <input
-          value={cake.inscription}
-          onChange={(e) => update({ inscription: e.target.value })}
-          placeholder="Write exactly as requested"
-          maxLength={500}
-          disabled={disabled}
-        />
-      </label>
-      <label>
-        Special notes
-        <textarea
-          rows={2}
-          value={cake.notes}
-          onChange={(e) => update({ notes: e.target.value })}
-          placeholder="Dietary requests, details, questions"
-          maxLength={2000}
-          disabled={disabled}
-        />
-      </label>
-      <label>
-        Agreed cake price (₹)
-        <input
-          type="number"
-          min="0"
-          step="0.01"
-          max="1000000"
-          inputMode="decimal"
-          value={rupees(cake.price_paise)}
-          onChange={(e) => update({ price_paise: toPaise(e.target.value) })}
-          placeholder="Price pending"
-          disabled={disabled}
-        />
-      </label>
-      <div className="requirements">
-        <div className="row spread">
-          <h3>Preparation requirements</h3>
-          <span className="muted">
-            {cake.requirements.filter((r) => !r.done).length} left
-          </span>
-        </div>
-        {cake.requirements.map((requirement, i) => (
-          <div className="requirement-row" key={requirement.id}>
-            <div className="row align-start">
-              <label className="check-only">
-                <input
-                  aria-label={`Cake ${index + 1}, requirement ${i + 1} completed`}
-                  type="checkbox"
-                  checked={requirement.done}
+      <div className="fields cake-preparation">
+        <div className="requirements">
+          <div className="row spread">
+            <h3>Preparation requirements</h3>
+            <span className="muted">
+              {cake.requirements.filter((r) => !r.done).length} left
+            </span>
+          </div>
+          {cake.requirements.map((requirement, i) => (
+            <div className="requirement-row" key={requirement.id}>
+              <div className="row align-start">
+                <label className="check-only">
+                  <input
+                    aria-label={`Cake ${index + 1}, requirement ${i + 1} completed`}
+                    type="checkbox"
+                    checked={requirement.done}
+                    onChange={(e) =>
+                      updateRequirement(requirement.id, {
+                        done: e.target.checked,
+                      })
+                    }
+                    disabled={disabled}
+                  />
+                </label>
+                <label className="grow">
+                  <span className="sr-only">Requirement {i + 1}</span>
+                  <textarea
+                    rows={2}
+                    value={requirement.label}
+                    onChange={(e) =>
+                      updateRequirement(requirement.id, {
+                        label: e.target.value,
+                      })
+                    }
+                    placeholder="e.g. Pink flowers"
+                    maxLength={500}
+                    disabled={disabled}
+                  />
+                </label>
+                {!disabled && (
+                  <button
+                    type="button"
+                    className="icon-button danger"
+                    aria-label={`Remove requirement ${i + 1}`}
+                    onClick={() =>
+                      update({
+                        requirements: cake.requirements.filter(
+                          (r) => r.id !== requirement.id,
+                        ),
+                      })
+                    }
+                  >
+                    ×
+                  </button>
+                )}
+              </div>
+              <div className="requirement-meta">
+                <label className="sr-only" htmlFor={`type-${requirement.id}`}>
+                  Requirement type
+                </label>
+                <select
+                  id={`type-${requirement.id}`}
+                  value={requirement.type}
                   onChange={(e) =>
                     updateRequirement(requirement.id, {
-                      done: e.target.checked,
+                      type: e.target.value as Requirement["type"],
                     })
                   }
                   disabled={disabled}
-                />
-              </label>
-              <label className="grow">
-                <span className="sr-only">Requirement {i + 1}</span>
-                <input
-                  value={requirement.label}
-                  onChange={(e) =>
-                    updateRequirement(requirement.id, { label: e.target.value })
-                  }
-                  placeholder="e.g. Pink flowers"
-                  maxLength={500}
-                  disabled={disabled}
-                />
-              </label>
-              {!disabled && (
-                <button
-                  type="button"
-                  className="icon-button danger"
-                  aria-label={`Remove requirement ${i + 1}`}
-                  onClick={() =>
-                    update({
-                      requirements: cake.requirements.filter(
-                        (r) => r.id !== requirement.id,
-                      ),
-                    })
-                  }
                 >
-                  ×
-                </button>
-              )}
+                  {requirementTypes.map((type) => (
+                    <option key={type} value={type}>
+                      {type}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
-            <div className="requirement-meta">
-              <label className="sr-only" htmlFor={`type-${requirement.id}`}>
-                Requirement type
-              </label>
-              <select
-                id={`type-${requirement.id}`}
-                value={requirement.type}
-                onChange={(e) =>
-                  updateRequirement(requirement.id, {
-                    type: e.target.value as Requirement["type"],
-                  })
-                }
-                disabled={disabled}
-              >
-                {requirementTypes.map((type) => (
-                  <option key={type} value={type}>
-                    {type}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-        ))}
-        {!cake.requirements.length && (
-          <p className="muted">No requirements added yet.</p>
-        )}
-        {!disabled && (
-          <button
-            type="button"
-            className="secondary"
-            onClick={() =>
-              update({
-                requirements: [
-                  ...cake.requirements,
-                  {
-                    id: crypto.randomUUID(),
-                    label: "",
-                    type: "requirement",
-                    done: false,
-                    note: "",
-                  },
-                ],
-              })
-            }
-          >
-            + Add requirement
-          </button>
-        )}
+          ))}
+          {!cake.requirements.length && (
+            <p className="muted">No requirements added yet.</p>
+          )}
+          {!disabled && (
+            <button
+              type="button"
+              className="secondary"
+              onClick={() =>
+                update({
+                  requirements: [
+                    ...cake.requirements,
+                    {
+                      id: crypto.randomUUID(),
+                      label: "",
+                      type: "requirement",
+                      done: false,
+                      note: "",
+                    },
+                  ],
+                })
+              }
+            >
+              + Add requirement
+            </button>
+          )}
+        </div>
+        <label className="check-row">
+          <input
+            type="checkbox"
+            checked={cake.prepared}
+            onChange={(e) => update({ prepared: e.target.checked })}
+            disabled={disabled}
+          />{" "}
+          <span>Mark this cake prepared</span>
+        </label>
       </div>
-      <label className="check-row">
-        <input
-          type="checkbox"
-          checked={cake.prepared}
-          onChange={(e) => update({ prepared: e.target.checked })}
-          disabled={disabled}
-        />{" "}
-        <span>Mark this cake prepared</span>
-      </label>
     </section>
   );
 }
@@ -581,284 +588,300 @@ export default function OrderEditor({
           e.preventDefault();
           void submit(order.status);
         }}
-        className="fields"
+        className="fields editor-form"
       >
         <fieldset disabled={disabled} className="editor-fieldset">
-          <CustomerInput
-            customer={order.customer}
-            customers={customers}
-            onChange={(customer) => change({ customer })}
-            disabled={disabled}
-          />
-          <section className="panel fields">
-            <h2>Order details</h2>
-            <div className="two-columns">
+          <div className="editor-details">
+            <CustomerInput
+              customer={order.customer}
+              customers={customers}
+              onChange={(customer) => change({ customer })}
+              disabled={disabled}
+            />
+            <section className="panel fields">
+              <h2>Order details</h2>
+              <div className="two-columns">
+                <label>
+                  Due date
+                  <input
+                    type="date"
+                    value={order.due_date ?? ""}
+                    onChange={(e) =>
+                      change({ due_date: e.target.value || null })
+                    }
+                  />
+                </label>
+                <label>
+                  Time (optional)
+                  <input
+                    type="time"
+                    value={order.fulfillment_time ?? ""}
+                    onChange={(e) =>
+                      change({ fulfillment_time: e.target.value || null })
+                    }
+                  />
+                </label>
+              </div>
+              {order.requested_date && (
+                <p className="muted">
+                  Customer requested {order.requested_date}
+                </p>
+              )}
               <label>
-                Due date
+                Occasion
                 <input
-                  type="date"
-                  value={order.due_date ?? ""}
-                  onChange={(e) => change({ due_date: e.target.value || null })}
+                  value={order.occasion}
+                  onChange={(e) => change({ occasion: e.target.value })}
+                  placeholder="Birthday, anniversary…"
+                  maxLength={150}
                 />
               </label>
               <label>
-                Time (optional)
-                <input
-                  type="time"
-                  value={order.fulfillment_time ?? ""}
+                Received via
+                <select
+                  value={order.source}
                   onChange={(e) =>
-                    change({ fulfillment_time: e.target.value || null })
-                  }
-                />
-              </label>
-            </div>
-            {order.requested_date && (
-              <p className="muted">Customer requested {order.requested_date}</p>
-            )}
-            <label>
-              Occasion
-              <input
-                value={order.occasion}
-                onChange={(e) => change({ occasion: e.target.value })}
-                placeholder="Birthday, anniversary…"
-                maxLength={150}
-              />
-            </label>
-            <label>
-              Received via
-              <select
-                value={order.source}
-                onChange={(e) =>
-                  change({ source: e.target.value as Order["source"] })
-                }
-              >
-                <option value="phone">Phone call</option>
-                <option value="whatsapp">WhatsApp</option>
-                <option value="other">Other</option>
-                <option value="website">Website</option>
-              </select>
-            </label>
-            <div className="segmented" aria-label="Fulfillment method">
-              {(["pickup", "delivery"] as const).map((method) => (
-                <button
-                  type="button"
-                  key={method}
-                  className={order.fulfillment === method ? "selected" : ""}
-                  aria-pressed={order.fulfillment === method}
-                  onClick={() =>
-                    change({
-                      fulfillment: method,
-                      delivery_fee_paise:
-                        method === "delivery"
-                          ? order.fulfillment === "delivery"
-                            ? order.delivery_fee_paise
-                            : DELIVERY_FEE
-                          : 0,
-                    })
+                    change({ source: e.target.value as Order["source"] })
                   }
                 >
-                  {method === "pickup" ? "Pickup" : "Delivery"}
-                </button>
-              ))}
-            </div>
-            {order.fulfillment === "delivery" && (
-              <>
-                <label>
-                  Delivery address
-                  <textarea
-                    rows={2}
-                    value={order.delivery_address}
-                    onChange={(e) =>
-                      change({ delivery_address: e.target.value })
-                    }
-                    placeholder="Address or pending details"
-                    maxLength={1000}
-                  />
-                </label>
-                <label>
-                  Delivery charge (₹)
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    max="1000000"
-                    inputMode="decimal"
-                    value={rupees(order.delivery_fee_paise)}
-                    onChange={(e) =>
+                  <option value="phone">Phone call</option>
+                  <option value="whatsapp">WhatsApp</option>
+                  <option value="other">Other</option>
+                  <option value="website">Website</option>
+                </select>
+              </label>
+              <div className="segmented" aria-label="Fulfillment method">
+                {(["pickup", "delivery"] as const).map((method) => (
+                  <button
+                    type="button"
+                    key={method}
+                    className={order.fulfillment === method ? "selected" : ""}
+                    aria-pressed={order.fulfillment === method}
+                    onClick={() =>
                       change({
-                        delivery_fee_paise: toPaise(e.target.value) ?? 0,
+                        fulfillment: method,
+                        delivery_fee_paise:
+                          method === "delivery"
+                            ? order.fulfillment === "delivery"
+                              ? order.delivery_fee_paise
+                              : DELIVERY_FEE
+                            : 0,
                       })
                     }
-                  />
-                </label>
-              </>
-            )}
-          </section>
-          {order.cakes.map((cake, index) => (
-            <CakeEditor
-              key={cake.id}
-              index={index}
-              cake={cake}
-              disabled={disabled}
-              canRemove={order.cakes.length > 1}
-              onRemove={() => {
-                if (
-                  window.confirm(
-                    `Remove cake ${index + 1} and its requirements?`,
+                  >
+                    {method === "pickup" ? "Pickup" : "Delivery"}
+                  </button>
+                ))}
+              </div>
+              {order.fulfillment === "delivery" && (
+                <>
+                  <label>
+                    Delivery address
+                    <textarea
+                      rows={2}
+                      value={order.delivery_address}
+                      onChange={(e) =>
+                        change({ delivery_address: e.target.value })
+                      }
+                      placeholder="Address or pending details"
+                      maxLength={1000}
+                    />
+                  </label>
+                  <label>
+                    Delivery charge (₹)
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      max="1000000"
+                      inputMode="decimal"
+                      value={rupees(order.delivery_fee_paise)}
+                      onChange={(e) =>
+                        change({
+                          delivery_fee_paise: toPaise(e.target.value) ?? 0,
+                        })
+                      }
+                    />
+                  </label>
+                </>
+              )}
+            </section>
+          </div>
+          <div className="editor-cakes">
+            {order.cakes.map((cake, index) => (
+              <CakeEditor
+                key={cake.id}
+                index={index}
+                cake={cake}
+                disabled={disabled}
+                canRemove={order.cakes.length > 1}
+                onRemove={() => {
+                  if (
+                    window.confirm(
+                      `Remove cake ${index + 1} and its requirements?`,
+                    )
                   )
-                )
+                    change({
+                      cakes: order.cakes.filter((c) => c.id !== cake.id),
+                    });
+                }}
+                onChange={(next) =>
                   change({
-                    cakes: order.cakes.filter((c) => c.id !== cake.id),
-                  });
-              }}
-              onChange={(next) =>
-                change({
-                  cakes: order.cakes.map((c) => (c.id === next.id ? next : c)),
-                })
-              }
-            />
-          ))}
-          {!closed && (
-            <button
-              type="button"
-              className="secondary"
-              onClick={() => change({ cakes: [...order.cakes, newCake()] })}
-            >
-              + Add another cake
-            </button>
-          )}
-          <section className="panel total-panel">
-            <div className="row spread">
-              <span>Cakes subtotal</span>
-              <strong>
-                {formatPrice(
-                  order.cakes.length &&
-                    order.cakes.every((c) => c.price_paise !== null)
-                    ? order.cakes.reduce(
-                        (sum, c) => sum + (c.price_paise ?? 0),
-                        0,
-                      )
-                    : null,
-                )}
-              </strong>
-            </div>
-            <div className="row spread">
-              <span>Delivery charge</span>
-              <strong>{formatPrice(order.delivery_fee_paise)}</strong>
-            </div>
-            <div className="row spread total-line">
-              <h2>Order total</h2>
-              <strong>{formatPrice(orderTotal(order))}</strong>
-            </div>
-          </section>
-          {initial.status === "inquiry" && (
-            <section className="panel fields">
-              <h2>Inquiry</h2>
-              <p>{order.reviewed_at ? "Reviewed" : "Unread"}</p>
+                    cakes: order.cakes.map((c) =>
+                      c.id === next.id ? next : c,
+                    ),
+                  })
+                }
+              />
+            ))}
+            {!closed && (
               <button
                 type="button"
                 className="secondary"
-                disabled={Boolean(order.reviewed_at)}
-                onClick={() => {
-                  change({ reviewed_at: new Date().toISOString() });
-                }}
+                onClick={() => change({ cakes: [...order.cakes, newCake()] })}
               >
-                Mark reviewed
-              </button>
-              <p className="muted">
-                Save the review or confirm the order after speaking with the
-                customer.
-              </p>
-            </section>
-          )}
-          {!closed &&
-            initial.status !== "draft" &&
-            initial.status !== "inquiry" && (
-              <section className="panel fields">
-                <h2>Order status</h2>
-                <label>
-                  Overall fulfillment
-                  <select
-                    value={order.status}
-                    onChange={(e) =>
-                      change({ status: e.target.value as Status })
-                    }
-                  >
-                    {allowedStatuses(initial.status).map((status) => (
-                      <option value={status} key={status}>
-                        {status === "completed"
-                          ? "Completed (picked up / delivered)"
-                          : status === "ready"
-                            ? "Ready for pickup / delivery"
-                            : status}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <p className="muted">
-                  Cake preparation checks are separate from pickup or delivery
-                  completion.
-                </p>
-              </section>
-            )}
-          {order.transcript && (
-            <section className="panel">
-              <h2>Original transcript</h2>
-              <p className="transcript">{order.transcript}</p>
-            </section>
-          )}
-        </fieldset>
-        {storageFailed && (
-          <p className="notice" role="alert">
-            Local draft recovery is unavailable. Save before closing the app.
-          </p>
-        )}
-        {message && (
-          <p
-            className={message.startsWith("Saved") ? "success" : "error"}
-            role="status"
-          >
-            {message}
-          </p>
-        )}
-        {!closed && (
-          <div className="save-actions">
-            {initial.status === "draft" || initial.status === "inquiry" ? (
-              <>
-                <button
-                  type="button"
-                  className="secondary"
-                  disabled={disabled}
-                  onClick={() => void submit(initial.status)}
-                >
-                  {initial.status === "inquiry" ? "Save inquiry" : "Save draft"}
-                </button>
-                <button
-                  type="button"
-                  className="primary"
-                  disabled={disabled}
-                  onClick={() => void submit("confirmed")}
-                >
-                  {saving ? "Saving…" : "Confirm order"}
-                </button>
-                {!isNew && (
-                  <button
-                    type="button"
-                    className="text-button danger"
-                    disabled={disabled}
-                    onClick={() => void submit("cancelled")}
-                  >
-                    Cancel order
-                  </button>
-                )}
-              </>
-            ) : (
-              <button type="submit" className="primary" disabled={disabled}>
-                {saving ? "Saving…" : "Save changes"}
+                + Add another cake
               </button>
             )}
           </div>
-        )}
+          <div className="editor-summary">
+            <section className="panel total-panel">
+              <div className="row spread">
+                <span>Cakes subtotal</span>
+                <strong>
+                  {formatPrice(
+                    order.cakes.length &&
+                      order.cakes.every((c) => c.price_paise !== null)
+                      ? order.cakes.reduce(
+                          (sum, c) => sum + (c.price_paise ?? 0),
+                          0,
+                        )
+                      : null,
+                  )}
+                </strong>
+              </div>
+              <div className="row spread">
+                <span>Delivery charge</span>
+                <strong>{formatPrice(order.delivery_fee_paise)}</strong>
+              </div>
+              <div className="row spread total-line">
+                <h2>Order total</h2>
+                <strong>{formatPrice(orderTotal(order))}</strong>
+              </div>
+            </section>
+            {initial.status === "inquiry" && (
+              <section className="panel fields">
+                <h2>Inquiry</h2>
+                <p>{order.reviewed_at ? "Reviewed" : "Unread"}</p>
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={Boolean(order.reviewed_at)}
+                  onClick={() => {
+                    change({ reviewed_at: new Date().toISOString() });
+                  }}
+                >
+                  Mark reviewed
+                </button>
+                <p className="muted">
+                  Save the review or confirm the order after speaking with the
+                  customer.
+                </p>
+              </section>
+            )}
+            {!closed &&
+              initial.status !== "draft" &&
+              initial.status !== "inquiry" && (
+                <section className="panel fields">
+                  <h2>Order status</h2>
+                  <label>
+                    Overall fulfillment
+                    <select
+                      value={order.status}
+                      onChange={(e) =>
+                        change({ status: e.target.value as Status })
+                      }
+                    >
+                      {allowedStatuses(initial.status).map((status) => (
+                        <option value={status} key={status}>
+                          {status === "completed"
+                            ? "Completed (picked up / delivered)"
+                            : status === "ready"
+                              ? "Ready for pickup / delivery"
+                              : status}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <p className="muted">
+                    Cake preparation checks are separate from pickup or delivery
+                    completion.
+                  </p>
+                </section>
+              )}
+            {order.transcript && (
+              <section className="panel">
+                <h2>Original transcript</h2>
+                <p className="transcript">{order.transcript}</p>
+              </section>
+            )}
+          </div>
+        </fieldset>
+        <div className="save-footer">
+          {storageFailed && (
+            <p className="notice" role="alert">
+              Local draft recovery is unavailable. Save before closing the app.
+            </p>
+          )}
+          {message && (
+            <p
+              className={message.startsWith("Saved") ? "success" : "error"}
+              role="status"
+            >
+              {message}
+            </p>
+          )}
+          {!closed && (
+            <div className="save-actions">
+              {initial.status === "draft" || initial.status === "inquiry" ? (
+                <>
+                  <button
+                    type="button"
+                    className="secondary"
+                    disabled={disabled}
+                    onClick={() => void submit(initial.status)}
+                  >
+                    {initial.status === "inquiry"
+                      ? "Save inquiry"
+                      : "Save draft"}
+                  </button>
+                  <button
+                    type="button"
+                    className="primary"
+                    disabled={disabled}
+                    onClick={() => void submit("confirmed")}
+                  >
+                    {saving ? "Saving…" : "Confirm order"}
+                  </button>
+                  {!isNew && (
+                    <button
+                      type="button"
+                      className="text-button danger"
+                      disabled={disabled}
+                      onClick={() => void submit("cancelled")}
+                    >
+                      Cancel order
+                    </button>
+                  )}
+                </>
+              ) : (
+                <button type="submit" className="primary" disabled={disabled}>
+                  {saving ? "Saving…" : "Save changes"}
+                </button>
+              )}
+            </div>
+          )}
+        </div>
       </form>
     </div>
   );

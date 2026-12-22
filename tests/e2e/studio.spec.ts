@@ -106,6 +106,11 @@ test("authenticated synthetic multi-cake workflow and draft recovery", async ({
   await page.getByLabel("Requirement 1", { exact: true }).fill("Pink flowers");
   await page.getByRole("button", { name: "Add another cake" }).click();
   await page.getByLabel("Flavour").nth(1).fill("Vanilla");
+  const mobileViewport = page.viewportSize()!;
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(page.getByLabel("Flavour").nth(1)).toHaveValue("Vanilla");
+  await expect(page.getByLabel("Delivery charge (₹)")).toHaveValue("100");
+  await page.setViewportSize(mobileViewport);
   await page.reload();
   await expect(page.getByText("Unsaved draft found")).toBeVisible();
   await page.getByRole("button", { name: "Restore draft" }).click();

@@ -20,10 +20,17 @@ export default async function TodayPage() {
   return (
     <>
       <TodayRefresh />
-      <div className="page-heading">
-        <p className="eyebrow">{dateLabel(localDate(now))}</p>
-        <h1>Today</h1>
-        <p className="muted">Keep your cakes and their details close.</p>
+      <div className="page-heading today-heading">
+        <div>
+          <p className="eyebrow">{dateLabel(localDate(now))}</p>
+          <h1>Today</h1>
+        </div>
+        <Link className="primary action-link" href="/studio/orders/new">
+          <span className="plus" aria-hidden="true">
+            +
+          </span>{" "}
+          New order
+        </Link>
       </div>
       <div className="overview">
         <div>
@@ -43,52 +50,57 @@ export default async function TodayPage() {
           <span>New inquiries</span>
         </div>
       </div>
-      <Link className="primary action-link" href="/studio/orders/new">
-        <span className="plus" aria-hidden="true">
-          +
-        </span>{" "}
-        New order
-      </Link>
       <div className="agenda">
-        {groups.map((group) => {
-          const groupOrders = orders.filter(
-            (o) => dueGroup(o, now) === group.key,
-          );
-          const matching =
-            group.key === "today"
-              ? [
-                  ...sortOrders(groupOrders.filter((o) => o.urgent)),
-                  ...sortOrders(groupOrders.filter((o) => !o.urgent)),
-                ]
-              : sortOrders(groupOrders);
-          return (
-            <section key={group.key} className="agenda-group">
-              <div className="section-heading">
-                <h2>{group.label}</h2>
-                <span className="count">{matching.length}</span>
-              </div>
-              {matching.length ? (
-                <div className="cards">
-                  {matching.map((o) => (
-                    <OrderCard
-                      key={o.id}
-                      order={o}
-                      urgent={group.key === "overdue" || o.urgent}
-                    />
-                  ))}
-                </div>
-              ) : (
-                <p className="empty">
-                  {group.key === "overdue"
-                    ? "All caught up."
-                    : group.key === "inquiries"
-                      ? "No unread inquiries."
-                      : "No orders."}
-                </p>
-              )}
-            </section>
-          );
-        })}
+        {[groups.slice(0, 2), groups.slice(2)].map((column, index) => (
+          <div
+            className="agenda-column"
+            key={index === 0 ? "urgent" : "upcoming"}
+          >
+            {column.map((group) => {
+              const groupOrders = orders.filter(
+                (o) => dueGroup(o, now) === group.key,
+              );
+              const matching =
+                group.key === "today"
+                  ? [
+                      ...sortOrders(groupOrders.filter((o) => o.urgent)),
+                      ...sortOrders(groupOrders.filter((o) => !o.urgent)),
+                    ]
+                  : sortOrders(groupOrders);
+              return (
+                <section
+                  key={group.key}
+                  className={`agenda-group agenda-${group.key}`}
+                  aria-label={group.label}
+                >
+                  <div className="section-heading">
+                    <h2>{group.label}</h2>
+                    <span className="count">{matching.length}</span>
+                  </div>
+                  {matching.length ? (
+                    <div className="cards">
+                      {matching.map((o) => (
+                        <OrderCard
+                          key={o.id}
+                          order={o}
+                          urgent={group.key === "overdue" || o.urgent}
+                        />
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="empty">
+                      {group.key === "overdue"
+                        ? "All caught up."
+                        : group.key === "inquiries"
+                          ? "No unread inquiries."
+                          : "No orders."}
+                    </p>
+                  )}
+                </section>
+              );
+            })}
+          </div>
+        ))}
       </div>
     </>
   );

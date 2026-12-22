@@ -17,7 +17,7 @@ export default function OrderSearch({ orders }: { orders: Order[] }) {
   );
   return (
     <>
-      <div className="fields search-panel">
+      <div className="panel fields search-panel">
         <label>
           Search orders
           <input
@@ -47,7 +47,7 @@ export default function OrderSearch({ orders }: { orders: Order[] }) {
           </select>
         </label>
       </div>
-      <div className="cards">
+      <div className="cards order-grid">
         {filtered.map((o) => (
           <OrderCard key={o.id} order={o} />
         ))}
