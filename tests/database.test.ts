@@ -14,7 +14,11 @@ const owner = "00000000-0000-4000-8000-000000000001";
 const other = "00000000-0000-4000-8000-000000000002";
 let db: PGlite;
 // Model Supabase's role, JWT and storage interfaces. The migration runs unchanged on PostgreSQL.
-const platform = `create role anon; create role authenticated;
+const platform = `create role anon; create role authenticated; create role service_role bypassrls;
+-- Model the residual table privileges retained when automatic API grants are disabled.
+alter default privileges in schema public grant truncate, references, trigger, maintain on tables to anon, authenticated, service_role;
+-- Exercise explicit function revocation even under broader legacy function defaults.
+alter default privileges grant execute on functions to anon, authenticated, service_role;
 create schema auth; create table auth.users(id uuid primary key);
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
 grant usage on schema auth to authenticated,anon;
@@ -307,5 +311,125 @@ describe("atomic order migration and owner policies", () => {
         JSON.stringify(sample()),
       ]),
     ).rejects.toThrow(/permission denied/);
+  });
+
+  it("grants only the required M1 table and function privileges despite platform defaults", async () => {
+    await db.exec("reset role");
+    const readTables = [
+      "owner_account",
+      "customers",
+      "orders",
+      "cake_items",
+      "checklist_items",
+      "reminders",
+      "push_subscriptions",
+    ];
+    const allTables = [...readTables, "cake_references", "rate_card"];
+    const privileges = [
+      "SELECT",
+      "INSERT",
+      "UPDATE",
+      "DELETE",
+      "TRUNCATE",
+      "REFERENCES",
+      "TRIGGER",
+      "MAINTAIN",
+    ];
+    const result = await db.query<{
+      role_name: string;
+      table_name: string;
+      privilege: string;
+      allowed: boolean;
+    }>(
+      `
+      select role_name, table_name, privilege,
+        has_table_privilege(role_name, 'public.' || table_name, privilege) as allowed
+      from unnest($1::text[]) role_name
+      cross join unnest($2::text[]) table_name
+      cross join unnest($3::text[]) privilege
+    `,
+      [["anon", "authenticated", "service_role"], allTables, privileges],
+    );
+    for (const row of result.rows) {
+      const expected =
+        row.role_name === "authenticated" &&
+        ((readTables.includes(row.table_name) && row.privilege === "SELECT") ||
+          (row.table_name === "push_subscriptions" &&
+            ["INSERT", "UPDATE"].includes(row.privilege)));
+      expect(
+        row.allowed,
+        `${row.role_name} ${row.privilege} ${row.table_name}`,
+      ).toBe(expected);
+    }
+    const functions = await db.query<{
+      role_name: string;
+      can_save: boolean;
+      can_check_owner: boolean;
+    }>(
+      `
+      select role_name,
+        has_function_privilege(role_name, 'public.save_order(jsonb)', 'EXECUTE') as can_save,
+        has_function_privilege(role_name, 'private.is_owner()', 'EXECUTE') as can_check_owner
+      from unnest($1::text[]) role_name
+    `,
+      [["anon", "authenticated", "service_role"]],
+    );
+    for (const row of functions.rows) {
+      expect(row.can_save).toBe(row.role_name === "authenticated");
+      expect(row.can_check_owner).toBe(row.role_name === "authenticated");
+    }
+    await db.exec("set role service_role");
+    await expect(db.query("select id from public.orders")).rejects.toThrow(
+      /permission denied/,
+    );
+    await expect(save(sample())).rejects.toThrow(/permission denied/);
+  });
+
+  it("lets the owner register, refresh and disable a push subscription without granting deletion", async () => {
+    const account = await db.query<{ user_id: string }>(
+      "select user_id from public.owner_account",
+    );
+    expect(account.rows).toEqual([{ user_id: owner }]);
+    const endpoint = "https://fcm.googleapis.com/synthetic-endpoint";
+    const upsert = `insert into public.push_subscriptions(endpoint,user_id,p256dh,auth_secret,active)
+      values ($1,$2,'sample-key','sample-secret',true)
+      on conflict(endpoint) do update set active = excluded.active, p256dh = excluded.p256dh`;
+    await db.query(upsert, [endpoint, owner]);
+    await db.query(
+      "update public.push_subscriptions set active = false where endpoint = $1",
+      [endpoint],
+    );
+    expect(
+      (
+        await db.query<{ active: boolean }>(
+          "select active from public.push_subscriptions where endpoint = $1",
+          [endpoint],
+        )
+      ).rows,
+    ).toEqual([{ active: false }]);
+    await db.query(upsert, [endpoint, owner]);
+    expect(
+      (
+        await db.query<{ active: boolean }>(
+          "select active from public.push_subscriptions where endpoint = $1",
+          [endpoint],
+        )
+      ).rows,
+    ).toEqual([{ active: true }]);
+    await expect(
+      db.query("delete from public.push_subscriptions where endpoint = $1", [
+        endpoint,
+      ]),
+    ).rejects.toThrow(/permission denied/);
+    await actAs(other);
+    expect(
+      (await db.query("select endpoint from public.push_subscriptions")).rows,
+    ).toHaveLength(0);
+    await expect(
+      db.query(upsert, [
+        "https://fcm.googleapis.com/other-synthetic-endpoint",
+        other,
+      ]),
+    ).rejects.toThrow(/row-level security/);
   });
 });

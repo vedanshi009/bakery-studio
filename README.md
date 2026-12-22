@@ -15,7 +15,9 @@ npm ci
 Copy-Item .env.example .env.local
 ```
 
-Create a dedicated synthetic-data Supabase project, or use Supabase CLI with Docker on a suitable machine. For a hosted synthetic project, run [the core migration](supabase/migrations/202612200001_core.sql) once in its SQL Editor. For local development with the CLI installed, run `supabase start` from this directory to apply the local configuration, migration and seed. The CLI prints the local project URL, publishable key and Studio URL; use those instead of hosted credentials. Use a dedicated isolated synthetic project for this phase.
+Create a dedicated synthetic-data Supabase project, or use Supabase CLI with Docker on a suitable machine. For the hosted `cakewalk-dev` project, run [the core migration](supabase/migrations/202612200001_core.sql) once in its SQL Editor. The initial hosted installation is intentionally manual. See [manual migration and future CLI reconciliation](#manual-migration-and-future-cli-reconciliation) before deploying via the CLI. For local development with the CLI installed, run `supabase start` from this directory to apply the local configuration, migration and seed. The CLI prints the local project URL, publishable key and Studio URL; use those instead of hosted credentials. Use a dedicated isolated synthetic project for this phase.
+
+For the hosted development project, keep the Data API enabled, automatic API grants disabled, and automatic RLS enabled. The migration explicitly grants the authenticated role the M1 read paths, push registration/update, and the owner-checked order RPC. It revokes unused privileges from app-owned objects, including `anon` and `service_role`; hosted Storage's existing role privileges are restricted by the bucket's owner-only policies. Rate card and reference metadata remain outside the Data API until their workflows are implemented. The GitHub integration is optional for the manual SQL Editor setup.
 
 1. In Supabase Authentication, create a synthetic test owner login (email/password). Disable new user signups. Copy the account's UUID from the Users page.
 2. Run the following in the SQL Editor with that UUID. Only one owner account may be provisioned.
@@ -39,6 +41,68 @@ npm run dev
 
 Open `http://localhost:3000/login`. Sign in with the synthetic owner account. Without configured Supabase, the login page displays a setup notice and studio pages redirect to sign-in.
 
+### Manual migration and future CLI reconciliation
+
+The M1 hosted database was initialized through the Supabase SQL Editor. The existing migration file is the canonical schema baseline and must be retained under its original version. The owner account and synthetic seed data are separate setup steps.
+
+| Baseline record | Value |
+|---|---|
+| Hosted project | `cakewalk-dev` (Mumbai, India) |
+| Project reference | `gqenllrcstovnegpmrih` (configured Supabase URL) |
+| Migration version | `202612200001` |
+| Source file | [`supabase/migrations/202612200001_core.sql`](supabase/migrations/202612200001_core.sql) |
+| Source SHA-256 (recorded December 21, 2026) | `242070AF1BD8014D8B7B14C12FEE6A537A5F4325A77FFB5674E528AD86366126` |
+| Application method | Manual, entire file in SQL Editor, once |
+| Application status | User confirmed successful manual setup on December 21, 2026; hosted public signups disabled, anonymous reads denied on all nine application tables, owner authentication and seeded data verified, and authenticated order workflow passed; full schema comparison and Storage policy verification pending |
+| Remote CLI history status | Pending inspection and reconciliation |
+
+After successful execution, record the application date, confirm the project reference and update the status above. Preserve the applied migration unchanged. If the SQL Editor returns an error or the migration is only partially applied, inspect the actual schema and resolve the error before proceeding.
+
+**Required before the first CLI-based deployment to this project**
+
+SQL Editor execution creates database objects without necessarily registering a migration version in `supabase_migrations.schema_migrations`. A later CLI push could otherwise attempt to replay the core migration. Reconcile the history only when the actual database matches the canonical baseline.
+
+1. Install/use the Supabase CLI and confirm its version. Authenticate, link to the exact development project reference shown in the dashboard, and inspect remote migration history. The examples below use CLI v3 syntax, which explicitly targets the remote project. With older CLI versions, use their corresponding `--linked` option where required.
+
+   ```powershell
+   supabase --version
+   supabase login
+   supabase link --project-ref YOUR_CAKEWALK_DEV_PROJECT_REF
+   supabase migration list --remote
+   ```
+
+2. Confirm that `202612200001` is recognized as the existing local version. Verify that the remote schema actually contains the entire baseline, including table constraints, functions, RLS policies, grants and the private Storage policies. With Docker and the baseline migration available, a read-only schema comparison against the linked project can help identify drift:
+
+   ```powershell
+   supabase db diff --remote --schema public,private,storage
+   ```
+
+   Review the output without applying it or generating another baseline migration. If later local migrations have already been added, perform the comparison from an isolated checkout containing the baseline migration only. Account for platform-managed schema differences separately and verify Cakewalk's objects and effective ACLs. The bucket record is data, so also verify it independently in SQL Editor:
+
+   ```sql
+   select id, public, file_size_limit, allowed_mime_types
+   from storage.buckets where id = 'cake-references';
+   ```
+
+   Expect the `cake-references` bucket to be private (`public = false`), with its configured 5 MiB size limit and JPEG, PNG and WebP MIME types. If migration history shows the version as present, verify its schema as usual and skip the repair command. If schema verification fails, stop and investigate the discrepancy before marking any version applied.
+
+3. Only if the baseline is present in full but `202612200001` is missing from the remote history, record that existing migration as applied. This command changes the tracking record only. Confirm the target project when the CLI prompts.
+
+   ```powershell
+   supabase migration repair 202612200001 --status applied --remote
+   ```
+
+4. List the remote history again and preview the deployment:
+
+   ```powershell
+   supabase migration list --remote
+   supabase db push --remote --dry-run
+   ```
+
+   `202612200001` should appear in both the local and remote columns. The dry run should show no pending migrations for the current baseline, or only genuinely new versions for subsequent changes. If the baseline appears pending, do not make a real push. A verified history and dry run are required before CLI deployment or enabling automated GitHub-based migrations. Keep the manual baseline file; generating a second initial schema migration or resetting the hosted database would be inappropriate for this reconciliation.
+
+Update the baseline record after reconciliation. Check each remote project's actual history independently; a migration can already be applied in development while pending in a new environment. See [Supabase migration tracking and repair](https://supabase.com/docs/guides/deployment/database-migrations) and the [CLI v3 migration guide](https://supabase.com/docs/guides/local-development/cli/migrating-to-v3).
+
 ### Tests
 
 ```powershell
@@ -60,7 +124,7 @@ Vitest runs deterministic rules and the actual SQL migration using PGlite, with 
 | ESLint | Passed, zero errors or warnings |
 | TypeScript | Passed |
 | Next.js production build | Passed |
-| Vitest | 15 passed across 3 test files (domain rules, embedded PostgreSQL and service worker handlers) |
+| Vitest | 17 passed across 3 test files (domain rules, embedded PostgreSQL grants and owner policies, service worker handlers) |
 | Playwright | 3 passed; 1 authenticated workflow skipped because no dedicated Supabase credentials were provided |
 | Actual Android lock-screen delivery | Pending owner phone and HTTPS test instance |
 
@@ -110,7 +174,7 @@ The editor persists unsaved form input in browser local storage keyed by owner a
 - Timezone Asia/Kolkata and 6 PM preceding evening are confirmed. Pickup is the default for manual entry; delivery adds ₹100, editable. Unknown delivery address or time can remain pending. Prices remain nullable and can be overridden per cake.
 - Reuse customers through explicit selection. Phone numbers can be shared, so no forced unique constraint. Existing customer contact editing and duplicate merge are deferred. The first milestone does not include catalog rate editing; cake prices are manually entered and stored independently.
 - A single action saves the order and its child records. Ready/completed requires all cakes prepared. Outstanding checklist requirements are still visible independently. The app supports local draft recovery but cannot guarantee recovery if device browser storage itself is erased.
-- No connected Supabase project, HTTPS deployment or actual Android device was supplied during the initial workspace implementation. Embedded DB tests exercise migration SQL. Hosted auth/Storage and phone delivery remain verification gates. No paid resources were provisioned.
+- The hosted `cakewalk-dev` authentication and synthetic order workflow passed verification on December 21, 2026. Embedded DB tests exercise migration SQL. Full hosted schema comparison, hosted Storage verification, HTTPS deployment and actual Android phone delivery remain pending. No paid resources were provisioned during the initial implementation.
 - The prominent voice entry area identifies the upcoming feasibility prototype. Voice recording/transcription and AI extraction are deferred to M2/M6. Customer storefront and actual inquiry notification are M4; seeded inquiries demonstrate unread/reviewed states now.
 - Current workspace began without a git repository. Project source and migration files are ready for version control. No external repository or deployment was created.
 

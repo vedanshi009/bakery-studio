@@ -15,3 +15,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+## Supabase migration deployment
+
+The initial hosted `cakewalk-dev` schema was manually applied through the SQL Editor on December 21, 2026, as recorded in README.md. Treat `supabase/migrations/202612200001_core.sql` and its version `202612200001` as the canonical baseline. Full hosted schema comparison and migration history reconciliation remain pending.
+
+Before any remote CLI migration push or automated migration deployment to this project, follow [the manual migration and future CLI reconciliation procedure in README.md](README.md#manual-migration-and-future-cli-reconciliation). Verify the target project, actual schema and grants, reconcile the existing version in remote history if needed, and review `supabase db push --remote --dry-run`. Preserve the baseline migration and avoid duplicate schema migrations. Use the official CLI version-appropriate remote target flags.

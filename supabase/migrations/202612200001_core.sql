@@ -9,7 +9,7 @@ create function private.is_owner() returns boolean
 language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.owner_account where user_id = auth.uid());
 $$;
-revoke all on function private.is_owner() from public;
+revoke all on function private.is_owner() from public, anon, authenticated, service_role;
 grant usage on schema private to authenticated;
 grant execute on function private.is_owner() to authenticated;
 
@@ -125,21 +125,28 @@ create table public.push_subscriptions (
   last_error text
 );
 
--- Client roles read only through RLS. Order mutations go through the atomic RPC.
+-- Explicitly clear all inherited/default object grants for the app's tables.
+-- Disabling automatic Data API grants does not clear every Postgres privilege.
+-- Client reads are owner-scoped; order mutations go through the atomic RPC.
+grant usage on schema public to authenticated;
 do $$
 declare table_name text;
 begin
   foreach table_name in array array['owner_account','customers','orders','cake_items','checklist_items','cake_references','rate_card','reminders','push_subscriptions'] loop
     execute format('alter table public.%I enable row level security', table_name);
-    execute format('revoke all on public.%I from anon, authenticated', table_name);
-    execute format('grant select on public.%I to authenticated', table_name);
+    execute format('revoke all on public.%I from public, anon, authenticated, service_role', table_name);
     execute format('create policy owner_read on public.%I for select to authenticated using ((select private.is_owner()))', table_name);
   end loop;
 end $$;
-grant insert, update, delete on public.push_subscriptions to authenticated;
+-- Only M1's actual read paths are exposed. Rate card and attachment metadata
+-- stay private until their dedicated workflows are implemented.
+grant select on public.owner_account, public.customers, public.orders,
+  public.cake_items, public.checklist_items, public.reminders,
+  public.push_subscriptions to authenticated;
+-- Registration is an upsert; disabling a device is an update, not a delete.
+grant insert, update on public.push_subscriptions to authenticated;
 create policy owner_subscription_insert on public.push_subscriptions for insert to authenticated with check ((select private.is_owner()) and user_id = auth.uid());
 create policy owner_subscription_update on public.push_subscriptions for update to authenticated using ((select private.is_owner()) and user_id = auth.uid()) with check ((select private.is_owner()) and user_id = auth.uid());
-create policy owner_subscription_delete on public.push_subscriptions for delete to authenticated using ((select private.is_owner()) and user_id = auth.uid());
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('cake-references', 'cake-references', false, 5242880, array['image/jpeg','image/png','image/webp'])
@@ -239,5 +246,5 @@ begin
   end if;
   return next_revision;
 end $$;
-revoke all on function public.save_order(jsonb) from public, anon;
+revoke all on function public.save_order(jsonb) from public, anon, authenticated, service_role;
 grant execute on function public.save_order(jsonb) to authenticated;
