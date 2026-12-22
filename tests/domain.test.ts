@@ -14,6 +14,8 @@ import {
   primaryReminder,
 } from "../src/lib/domain";
 import { supportedEndpoint } from "../src/lib/push";
+import { formatPaymentAmount, parsePaymentAmount, paymentInputSchema, summarizePayments, type PaymentSummary } from "../src/lib/payments";
+import { paymentAttemptKey, readPaymentAttempts } from "../src/lib/payment-recovery";
 
 describe("bakery order rules", () => {
   it("allows undated drafts and requires customer and date for confirmation", () => {
@@ -118,5 +120,74 @@ describe("bakery order rules", () => {
       false,
     );
     expect(supportedEndpoint("https://user@fcm.googleapis.com/")).toBe(false);
+  });
+});
+
+describe("manual payment input", () => {
+  it("converts decimal rupees to exact integer paise and rejects invalid precision", () => {
+    expect(parsePaymentAmount("125.50")).toBe(12550);
+    expect(parsePaymentAmount("0.01")).toBe(1);
+    expect(parsePaymentAmount("0")).toBe(0);
+    expect(parsePaymentAmount("31000000")).toBe(3100000000);
+    for (const invalid of ["", "-1", "1.001", "NaN", "1e3", "31000000.01"]) {
+      expect(parsePaymentAmount(invalid)).toBeNull();
+    }
+  });
+
+  it("accepts optional methods, requires a correction reason and permits zero only for a correction", () => {
+    const receipt = {
+      id: crypto.randomUUID(), order_id: crypto.randomUUID(), amount_paise: 5000,
+      method: null, payment_date: "2026-12-22", supersedes_id: null, correction_reason: null,
+    };
+    expect(paymentInputSchema.safeParse(receipt).success).toBe(true);
+    expect(paymentInputSchema.safeParse({ ...receipt, amount_paise: 0 }).success).toBe(false);
+    expect(paymentInputSchema.safeParse({ ...receipt, method: "upi", amount_paise: 5000 }).success).toBe(true);
+    expect(paymentInputSchema.safeParse({ ...receipt, supersedes_id: crypto.randomUUID() }).success).toBe(false);
+    expect(paymentInputSchema.safeParse({ ...receipt, amount_paise: 0, supersedes_id: crypto.randomUUID(), correction_reason: "Entered in error" }).success).toBe(true);
+    expect(paymentInputSchema.safeParse({ ...receipt, expected_balance_paise: 5000 }).success).toBe(true);
+    expect(paymentInputSchema.safeParse({ ...receipt, expected_balance_paise: 6000 }).success).toBe(false);
+  });
+
+  it("recovers the exact submitted request after reload and removes confirmed versions without losing another tab's attempt", () => {
+    const ownerId = crypto.randomUUID();
+    const orderId = crypto.randomUUID();
+    const first = paymentInputSchema.parse({
+      id: crypto.randomUUID(), order_id: orderId, amount_paise: 5000,
+      method: "cash", payment_date: "2026-12-22", supersedes_id: null, correction_reason: null,
+      expected_balance_paise: 5000,
+    });
+    const second = { ...first, id: crypto.randomUUID(), amount_paise: 3000, expected_balance_paise: null };
+    const otherOwner = crypto.randomUUID();
+    const values = new Map([
+      [paymentAttemptKey(ownerId, orderId, first.id), JSON.stringify(first)],
+      [paymentAttemptKey(ownerId, orderId, second.id), JSON.stringify(second)],
+      [paymentAttemptKey(otherOwner, orderId, first.id), JSON.stringify(first)],
+      [paymentAttemptKey(ownerId, orderId, "broken"), "invalid-json"],
+    ]);
+    const storage = {
+      get length() { return values.size; },
+      key: (index: number) => [...values.keys()][index] ?? null,
+      getItem: (key: string) => values.get(key) ?? null,
+      removeItem: (key: string) => { values.delete(key); },
+    };
+    expect(readPaymentAttempts(storage, ownerId, orderId, new Set())).toEqual([first, second]);
+    expect(readPaymentAttempts(storage, ownerId, orderId, new Set([first.id]))).toEqual([second]);
+    expect(values.has(paymentAttemptKey(ownerId, orderId, first.id))).toBe(false);
+    expect(values.has(paymentAttemptKey(otherOwner, orderId, first.id))).toBe(true);
+  });
+
+  it("formats exact paise and rejects aggregate overflow instead of rounding balances", () => {
+    expect(formatPaymentAmount(157575)).toBe("₹1,575.75");
+    expect(formatPaymentAmount(Number.MAX_SAFE_INTEGER)).toBe("₹9,00,71,99,25,47,409.91");
+    const row: PaymentSummary = {
+      order_id: crypto.randomUUID(), customer_id: null, customer_name: null, due_date: null,
+      order_status: "completed", fulfillment: "pickup", cash_on_delivery: false,
+      total_paise: 0, paid_paise: Number.MAX_SAFE_INTEGER, balance_paise: 0,
+      credit_paise: Number.MAX_SAFE_INTEGER, outstanding_paise: 0,
+      payment_status: "overpaid", collection_status: "settled",
+    };
+    expect(summarizePayments([row]).receivedPaise).toBe(Number.MAX_SAFE_INTEGER);
+    expect(() => summarizePayments([row, { ...row, paid_paise: 1, credit_paise: 1 }])).toThrow("supported precision");
+    expect(() => summarizePayments([{ ...row, paid_paise: Number.MAX_SAFE_INTEGER + 1 }])).toThrow("supported precision");
   });
 });

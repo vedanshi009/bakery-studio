@@ -9,10 +9,13 @@ export default function SignOut({ ownerId }: { ownerId: string }) {
           const keys = Object.keys(localStorage).filter((key) =>
             key.startsWith(`bakery-draft:${ownerId}:`),
           );
+          const pendingPayments = keys.some((key) => key.startsWith(`bakery-draft:${ownerId}:payment:`));
           if (
             keys.length &&
             !window.confirm(
-              "Signing out will clear unsaved local drafts on this device. Continue?",
+              pendingPayments
+                ? "Signing out clears local drafts and pending payment attempts. Check payment history before re-entering a receipt. Continue?"
+                : "Signing out will clear unsaved local drafts on this device. Continue?",
             )
           ) {
             event.preventDefault();

@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
+import { localDate } from "../../src/lib/domain";
 
 test("mobile login is readable and private pages redirect without a session", async ({
   page,
@@ -211,5 +212,128 @@ test("authenticated synthetic multi-cake workflow and draft recovery", async ({
     expect(Boolean(refreshed.data.session)).toBe(true);
   } finally {
     await otherSession.auth.signOut({ scope: "local" });
+  }
+});
+
+test("manual payment receipts, corrections and completed-order balances", async ({ page }) => {
+  test.setTimeout(180_000);
+  const hostedExpect = expect.configure({ timeout: 20_000 });
+  const email = process.env.E2E_OWNER_EMAIL;
+  const password = process.env.E2E_OWNER_PASSWORD;
+  test.skip(!email || !password, "Requires the synthetic owner credentials.");
+  if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY) {
+    process.loadEnvFile(".env.local");
+  }
+  const client = createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
+    { auth: { persistSession: false, autoRefreshToken: false } },
+  );
+  const signedIn = await client.auth.signInWithPassword({ email: email!, password: password! });
+  expect(signedIn.error?.code).toBeUndefined();
+  try {
+    const available = await client.rpc("list_payment_summaries");
+    test.skip(["PGRST202", "PGRST205", "42P01"].includes(available.error?.code ?? ""), "Apply both payment migrations before hosted payment testing.");
+    expect(available.error?.code).toBeUndefined();
+
+    await page.goto("/login");
+    await page.getByLabel("Email").fill(email!);
+    await page.getByLabel("Password").fill(password!);
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await expect(page).toHaveURL(/\/studio$/, { timeout: 20_000 });
+    await page.goto("/studio/orders/new");
+    await page.getByRole("button", { name: "Add new customer" }).click();
+    await page.getByLabel("Name", { exact: true }).fill(`Synthetic Payment E2E ${Date.now()}`);
+    await page.getByLabel("Phone", { exact: true }).fill("0000000000");
+    await page.getByLabel("Due date").fill(new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10));
+    await page.getByRole("button", { name: "Delivery", exact: true }).click();
+    await page.getByLabel("Flavour").fill("Chocolate");
+    await page.getByLabel("Agreed cake price (₹)").fill("800");
+    await page.getByRole("button", { name: "Confirm order" }).click();
+    await hostedExpect(page).toHaveURL(/\/studio\/orders\/[a-f0-9-]+$/);
+    const orderId = page.url().split("/").pop()!;
+    const payments = page.getByRole("region", { name: "Payments" });
+    await hostedExpect(payments.getByText("Unpaid", { exact: true })).toBeVisible();
+    const expectation = payments.getByLabel("Payment expected on delivery");
+    await expectation.click();
+    await hostedExpect(payments.getByText("Payment expectation saved.")).toBeVisible();
+    await hostedExpect(expectation).toBeChecked();
+    await payments.getByLabel("Payment amount (₹)").fill("300");
+    await payments.getByLabel("Payment method (optional)").selectOption("cash");
+    // The server commits a receipt, but the browser never receives its response.
+    const orderUrl = page.url();
+    await page.route(orderUrl, async (route) => {
+      if (route.request().method() === "POST") {
+        await route.fetch();
+        await route.abort();
+      } else await route.continue();
+    });
+    const interrupted = page.waitForEvent("requestfailed", {
+      predicate: (request) => request.method() === "POST" && request.url() === orderUrl,
+    });
+    await payments.getByRole("button", { name: "Record payment" }).click();
+    await interrupted;
+    await page.unroute(orderUrl);
+    await hostedExpect.poll(async () => {
+      const result = await client.from("order_payment_summary").select("paid_paise").eq("order_id", orderId).single();
+      return result.data?.paid_paise;
+    }).toBe(30000);
+    const pendingCount = () => page.evaluate((id) => Object.keys(localStorage)
+      .filter((key) => key.includes(`:payment:${id}:`)).length, orderId);
+    expect(await pendingCount()).toBe(1);
+    await page.reload();
+    await hostedExpect(payments.getByText("Partially paid", { exact: true })).toBeVisible();
+    await hostedExpect(payments.getByText("Pending payment confirmation")).not.toBeVisible();
+    await hostedExpect.poll(pendingCount).toBe(0);
+    await hostedExpect(payments.getByRole("listitem")).toHaveCount(1);
+    await hostedExpect(payments.getByRole("listitem").filter({ hasText: "₹300" })).toContainText("Cash");
+
+    await page.getByLabel("Mark this cake prepared").check();
+    page.on("dialog", (dialog) => dialog.accept());
+    await page.getByLabel("Overall fulfillment").selectOption("completed");
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await hostedExpect(page.getByText("Order completed", { exact: true })).toBeVisible();
+    await hostedExpect(payments.getByText("Delivered · balance unpaid", { exact: false })).toBeVisible();
+
+    await payments.getByRole("button", { name: "Use full balance (₹600)" }).click();
+    await payments.getByLabel("Payment method (optional)").selectOption("upi");
+    await payments.getByRole("button", { name: "Record payment" }).click();
+    await hostedExpect(payments.getByText("Paid", { exact: true })).toBeVisible();
+    await payments.getByRole("listitem").filter({ hasText: "₹600" }).getByRole("button", { name: "Correct receipt" }).click();
+    await payments.getByLabel("Payment amount (₹)").fill("650");
+    await payments.getByLabel("Correction reason").fill("Actual receipt amount");
+    await payments.getByRole("button", { name: "Save correction" }).click();
+    await hostedExpect(payments.getByText("Overpaid / credit", { exact: true })).toBeVisible();
+    await hostedExpect(payments.getByRole("listitem").filter({ hasText: "₹600" })).toContainText("Superseded");
+
+    await payments.getByRole("listitem").filter({ hasText: "₹300" }).getByRole("button", { name: "Correct receipt" }).click();
+    await payments.getByLabel("Payment amount (₹)").fill("0");
+    await payments.getByLabel("Correction reason").fill("Entered in error");
+    await payments.getByRole("button", { name: "Save correction" }).click();
+    await hostedExpect(payments.getByText("Voided", { exact: true })).toBeVisible();
+    // Two separate requests from the same stale balance compete for the final receipt.
+    const finalPayment = {
+      order_id: orderId, amount_paise: 25000, expected_balance_paise: 25000,
+      method: null, payment_date: localDate(), supersedes_id: null, correction_reason: null,
+    };
+    const attempts = [crypto.randomUUID(), crypto.randomUUID()].map((id) => ({ ...finalPayment, id }));
+    const results = await Promise.all(attempts.map((payload) => client.rpc("record_payment", { payload })));
+    expect(results.filter((result) => !result.error)).toHaveLength(1);
+    expect(results.filter((result) => result.error?.code === "40001")).toHaveLength(1);
+    const winner = attempts[results.findIndex((result) => !result.error)];
+    const retry = await client.rpc("record_payment", { payload: winner });
+    expect(retry.error?.code).toBeUndefined();
+    expect(retry.data).toBe(winner.id);
+    await page.reload();
+    await hostedExpect(payments.getByRole("listitem")).toHaveCount(5);
+    await hostedExpect(payments.getByText("Paid", { exact: true })).toBeVisible();
+
+    const persisted = await client.from("order_payment_summary").select("*").eq("order_id", orderId).single();
+    expect(persisted.error?.code).toBeUndefined();
+    expect(persisted.data).toMatchObject({ order_status: "completed", paid_paise: 90000, balance_paise: 0, credit_paise: 0, payment_status: "paid" });
+    await page.goto("/studio/settings");
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await hostedExpect(page).toHaveURL(/\/login$/);
+  } finally {
+    await client.auth.signOut({ scope: "local" });
   }
 });
