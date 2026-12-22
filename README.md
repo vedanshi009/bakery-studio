@@ -1,4 +1,4 @@
-# Bakery Studio
+# Cakewalk
 
 Mobile-first private order workspace for a single home baker. This phase uses synthetic data exclusively. The revised [PRD](Bakery_PRD.md) and [implementation plan](IMPLEMENTATION_PLAN.md) describe the approved scope and remaining milestones.
 

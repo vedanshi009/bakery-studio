@@ -20,12 +20,21 @@ describe("PWA service worker", () => {
     });
     const waitUntil = vi.fn();
     listeners.get("push")!({
-      data: { json: () => ({ title: "Bakery Studio · Test", body: "Synthetic notification", tag: "bakery-test" }) },
+      data: {
+        json: () => ({
+          title: "Cakewalk · Test",
+          body: "Synthetic notification",
+          tag: "bakery-test",
+        }),
+      },
       waitUntil,
     });
     await waitUntil.mock.calls[0][0];
-    expect(notification).toHaveBeenCalledWith("Bakery Studio · Test", {
-      body: "Synthetic notification", icon: "/icon-192.png", tag: "bakery-test", data: { path: "/studio" },
+    expect(notification).toHaveBeenCalledWith("Cakewalk · Test", {
+      body: "Synthetic notification",
+      icon: "/icon-192.png",
+      tag: "bakery-test",
+      data: { path: "/studio" },
     });
     listeners.get("notificationclick")!({ notification: { close }, waitUntil });
     await waitUntil.mock.calls[1][0];

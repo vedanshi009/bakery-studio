@@ -2,11 +2,11 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Bakery Studio",
+  title: "Cakewalk",
   description: "Your cakes, dates and preparation notes in one place.",
   manifest: "/manifest.webmanifest",
   robots: { index: false, follow: false },
-  appleWebApp: { capable: true, title: "Bakery Studio" },
+  appleWebApp: { capable: true, title: "Cakewalk" },
 };
 export const viewport: Viewport = {
   width: "device-width",

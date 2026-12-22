@@ -16,7 +16,7 @@ export default async function StudioLayout({
           <span className="brand-mark" aria-hidden="true">
             ✳
           </span>
-          <span>Bakery Studio</span>
+          <span>Cakewalk</span>
         </Link>
         <span className="private-label">Owner workspace</span>
       </header>

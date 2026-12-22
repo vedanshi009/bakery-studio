@@ -29,8 +29,9 @@ export async function POST(request: NextRequest) {
   // 127.0.0.1. Compare the browser's origin to the actual HTTP host and scheme.
   const origin = request.headers.get("origin");
   const host = request.headers.get("host") ?? request.nextUrl.host;
-  const scheme = request.headers.get("x-forwarded-proto")?.split(",")[0].trim()
-    ?? request.nextUrl.protocol.slice(0, -1);
+  const scheme =
+    request.headers.get("x-forwarded-proto")?.split(",")[0].trim() ??
+    request.nextUrl.protocol.slice(0, -1);
   if (origin !== `${scheme}://${host}`)
     return respond("Request origin rejected.", 403);
   const session = await ownerSession();
@@ -40,16 +41,14 @@ export async function POST(request: NextRequest) {
   const { client, user } = session;
   const data = parsed.data;
   if (data.action === "subscribe") {
-    const { error } = await client
-      .from("push_subscriptions")
-      .upsert({
-        endpoint: data.subscription.endpoint,
-        user_id: user.id,
-        p256dh: data.subscription.keys.p256dh,
-        auth_secret: data.subscription.keys.auth,
-        active: true,
-        last_error: null,
-      });
+    const { error } = await client.from("push_subscriptions").upsert({
+      endpoint: data.subscription.endpoint,
+      user_id: user.id,
+      p256dh: data.subscription.keys.p256dh,
+      auth_secret: data.subscription.keys.auth,
+      active: true,
+      last_error: null,
+    });
     return error
       ? respond("Could not save your device subscription.", 500)
       : respond("Device subscription saved. Send a test notification.");
@@ -87,7 +86,7 @@ export async function POST(request: NextRequest) {
         keys: { p256dh: subscription.p256dh, auth: subscription.auth_secret },
       },
       JSON.stringify({
-        title: "Bakery Studio · Test",
+        title: "Cakewalk · Test",
         body: "Your test notification has arrived. Tap to open the studio.",
         tag: "bakery-test",
       }),

@@ -12,7 +12,7 @@ export default async function LoginPage() {
         <div className="brand-mark" aria-hidden="true">
           ✳
         </div>
-        <p className="eyebrow">Bakery Studio</p>
+        <p className="eyebrow">Cakewalk</p>
         <h1>Welcome back</h1>
         <p className="muted">
           All your cakes, dates and little details, together.
