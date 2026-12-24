@@ -3,6 +3,8 @@ import { listOrders } from "@/lib/orders";
 import { dueGroup, localDate, outstanding, sortOrders } from "@/lib/domain";
 import OrderCard, { dateLabel } from "@/components/order-card";
 import TodayRefresh from "@/components/today-refresh";
+import { getTasks } from "@/lib/task-data";
+import { selectTodayTasks } from "@/lib/tasks";
 
 const groups = [
   { key: "overdue", label: "Overdue" },
@@ -12,8 +14,15 @@ const groups = [
   { key: "inquiries", label: "Unread inquiries" },
 ] as const;
 export default async function TodayPage() {
-  const orders = await listOrders(true);
-  const now = new Date();
+  const [orders, tasks] = await Promise.all([
+  listOrders(true),
+  getTasks().catch(() => null),
+]);
+
+const now = new Date();
+const todayTasks = tasks
+  ? selectTodayTasks(tasks, localDate(now))
+  : null;
   const active = orders.filter((o) =>
     ["overdue", "today", "tomorrow", "upcoming"].includes(dueGroup(o, now)),
   );
@@ -101,6 +110,34 @@ export default async function TodayPage() {
             })}
           </div>
         ))}
+
+<section className="agenda-group">
+  <div className="section-heading">
+    <h2>Your tasks</h2>
+    <Link href="/studio/tasks">Manage tasks</Link>
+  </div>
+
+  {todayTasks === null ? (
+    <p role="alert">Could not load tasks. Please try again.</p>
+  ) : todayTasks.length === 0 ? (
+    <p className="empty">No upcoming tasks.</p>
+  ) : (
+    <div className="cards">
+      {todayTasks.map((task) => (
+        <div key={task.id} className="rounded-lg border p-4">
+          <strong>{task.title}</strong>
+
+          {task.is_important && <span> · Important</span>}
+
+          {task.due_date && (
+            <p>{dateLabel(task.due_date)}</p>
+          )}
+        </div>
+      ))}
+    </div>
+  )}
+</section>
+
       </div>
     </>
   );

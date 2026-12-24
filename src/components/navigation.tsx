@@ -6,6 +6,7 @@ const links = [
   { href: "/studio", label: "Today", icon: "◷" },
   { href: "/studio/orders", label: "Orders", icon: "▤" },
   { href: "/studio/orders/new", label: "New order", icon: "+" },
+  { href: "/studio/tasks", label: "Tasks", icon: "☑" },
   { href: "/studio/settings", label: "Settings", icon: "⚙" },
 ];
 export default function Navigation() {
