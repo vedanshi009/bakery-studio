@@ -5,9 +5,8 @@ import { usePathname } from "next/navigation";
 const links = [
   { href: "/studio", label: "Today", icon: "◷" },
   { href: "/studio/orders", label: "Orders", icon: "▤" },
-  { href: "/studio/orders/new", label: "New order", icon: "+" },
+  { href: "/studio/calendar", label: "Calendar", icon: "◫" },
   { href: "/studio/tasks", label: "Tasks", icon: "☑" },
-  { href: "/studio/settings", label: "Settings", icon: "⚙" },
 ];
 export default function Navigation() {
   const path = usePathname();
@@ -15,9 +14,9 @@ export default function Navigation() {
     <nav className="navigation" aria-label="Studio navigation">
       {links.map((link) => {
         const active =
-          link.href === "/studio" || link.href === "/studio/orders/new"
+          link.href === "/studio"
             ? path === link.href
-            : path.startsWith(link.href) && path !== "/studio/orders/new";
+            : path.startsWith(link.href);
         return (
           <Link
             className={`nav-link ${active ? "active" : ""}`}

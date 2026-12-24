@@ -19,7 +19,17 @@ export default async function StudioLayout({
             </span>
             <span>Cakewalk</span>
           </Link>
-          <span className="private-label">Owner workspace</span>
+          <div className="header-actions">
+            <span className="private-label">Owner workspace</span>
+            <Link
+              href="/studio/settings"
+              className="secondary-settings-link"
+              aria-label="Settings"
+            >
+              <span aria-hidden="true">⚙</span>
+              <span>Settings</span>
+            </Link>
+          </div>
         </header>
         <Navigation />
       </div>

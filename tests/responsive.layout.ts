@@ -10,6 +10,7 @@ import { addDays, localDate, newCake, newOrder } from "../src/lib/domain";
 import StudioLayout from "../src/app/studio/layout";
 import TodayPage from "../src/app/studio/page";
 import OrdersPage from "../src/app/studio/orders/page";
+import CalendarPage from "../src/app/studio/calendar/page";
 import SettingsPage from "../src/app/studio/settings/page";
 import OrderEditor from "../src/components/order-editor";
 import PaymentPanel from "../src/components/payment-panel";
@@ -91,6 +92,7 @@ let fixturePath = "/studio";
 const routes: Record<string, string> = {
   today: "/studio",
   orders: "/studio/orders",
+  calendar: "/studio/calendar",
   editor: `/studio/orders/${order.id}`,
   newOrder: "/studio/orders/new",
   settings: "/studio/settings",
@@ -116,6 +118,9 @@ vi.mock("@/lib/supabase", () => ({
 vi.mock("@/lib/orders", () => ({
   listOrders: async () => fixtures,
   listReminders: async () => [],
+}));
+vi.mock("@/lib/task-data", () => ({
+  getTasks: async () => [],
 }));
 vi.mock("@/app/actions", () => ({
   saveOrder: vi.fn(), logout: vi.fn(), savePayment: vi.fn(), setCashOnDelivery: vi.fn(),
@@ -145,6 +150,7 @@ beforeAll(async () => {
   const pages: Record<string, ReactNode> = {
     today: await TodayPage(),
     orders: await OrdersPage(),
+    calendar: await CalendarPage({}),
     editor: createElement(Fragment, null,
       createElement(OrderEditor, {
         initial: order,
@@ -222,11 +228,19 @@ describe("responsive owner workspace", () => {
               .count(),
           ).toBe(4);
           const nav = (await page.locator(".navigation").boundingBox())!;
-          const activeLink = await page
-            .locator('.navigation a[aria-current="page"]')
-            .getAttribute("href");
+          const activeLocator = page.locator(
+            '.navigation a[aria-current="page"]',
+          );
+          const activeLink =
+            (await activeLocator.count()) > 0
+              ? await activeLocator.getAttribute("href")
+              : null;
           expect(activeLink).toBe(
-            view === "editor" ? "/studio/orders" : routes[view],
+            view === "settings"
+              ? null
+              : view === "editor" || view === "newOrder"
+                ? "/studio/orders"
+                : routes[view],
           );
           const main = (await page.locator(".studio-main").boundingBox())!;
           if (width >= 1000)
@@ -252,7 +266,17 @@ describe("responsive owner workspace", () => {
           }
 
           if (view === "today") {
-            expect(await page.locator(".agenda-group").count()).toBe(5);
+            const headings = await page
+              .locator(".agenda-group h2")
+              .allTextContents();
+            expect(headings).toEqual([
+              "Overdue",
+              "Due today",
+              "Tomorrow",
+              "Upcoming",
+              "Unread inquiries",
+              "Your tasks",
+            ]);
             expect(await page.locator(".order-card").count()).toBe(
               fixtures.length,
             );
