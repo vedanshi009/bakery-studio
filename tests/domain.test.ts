@@ -37,6 +37,19 @@ describe("bakery order rules", () => {
       }).success,
     ).toBe(true);
   });
+  it("requires a customer name but normalizes missing or blank phones to null", () => {
+    const order = {
+      ...newOrder(),
+      status: "confirmed" as const,
+      due_date: "2026-12-27",
+      customer: { id: crypto.randomUUID(), name: "Riya", phone: null },
+    };
+    expect(orderSchema.parse(order).customer?.phone).toBeNull();
+    expect(orderSchema.parse({ ...order, customer: { ...order.customer, phone: "  " } }).customer?.phone).toBeNull();
+    expect(orderSchema.parse({ ...order, customer: { id: order.customer.id, name: "Riya" } }).customer?.phone).toBeNull();
+    expect(orderSchema.safeParse({ ...order, customer: { ...order.customer, name: "" } }).success).toBe(false);
+    expect(orderSchema.safeParse({ ...order, customer: { ...order.customer, phone: "1".repeat(41) } }).success).toBe(false);
+  });
   it("preserves unknown price, zero price, multiple cake prices and delivery fee distinctly", () => {
     const draft = newOrder();
     draft.fulfillment = "delivery";

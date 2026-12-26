@@ -24,7 +24,8 @@ const money = z.number().int().nonnegative().max(100_000_000).nullable();
 export const customerSchema = z.object({
   id: z.uuid(),
   name: text(150).min(1),
-  phone: text(40).min(1),
+  // Normalize a blank or omitted phone to null, not a fabricated number.
+  phone: text(40).nullable().optional().transform((phone) => phone || null),
 });
 export const requirementSchema = z.object({
   id: z.uuid(),

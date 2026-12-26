@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { saveOrder } from "@/app/actions";
+import type { VoiceOrderReview } from "@/lib/voice-drafts";
 import {
   allowedStatuses,
   DELIVERY_FEE,
@@ -25,7 +26,7 @@ const rupees = (value: number | null) => (value === null ? "" : value / 100);
 const blankCustomer = (): Customer => ({
   id: crypto.randomUUID(),
   name: "",
-  phone: "",
+  phone: null,
 });
 
 function CustomerInput({
@@ -48,7 +49,7 @@ function CustomerInput({
         .filter(
           (c) =>
             c.name.toLowerCase().includes(query.trim().toLowerCase()) ||
-            (normalized && c.phone.replace(/[^0-9]/g, "").includes(normalized)),
+            (normalized && (c.phone ?? "").replace(/[^0-9]/g, "").includes(normalized)),
         )
         .slice(0, 8)
     : [];
@@ -59,7 +60,7 @@ function CustomerInput({
         <div className="selection row spread">
           <div>
             <strong>{customer.name}</strong>
-            <p className="muted">{customer.phone}</p>
+            {customer.phone && <p className="muted">{customer.phone}</p>}
           </div>
           {!disabled && (
             <button
@@ -97,7 +98,7 @@ function CustomerInput({
                   }}
                 >
                   <strong>{c.name}</strong>
-                  <span>{c.phone}</span>
+                  {c.phone && <span>{c.phone}</span>}
                 </button>
               ))}
               {matching.length === 0 && (
@@ -129,10 +130,10 @@ function CustomerInput({
             />
           </label>
           <label>
-            Phone
+            Phone (optional)
             <input
               type="tel"
-              value={customer.phone}
+              value={customer.phone ?? ""}
               onChange={(e) => onChange({ ...customer, phone: e.target.value })}
               maxLength={40}
               autoComplete="off"
@@ -166,6 +167,7 @@ function CakeEditor({
   onChange,
   onRemove,
   canRemove,
+  voiceReview = false,
 }: {
   cake: Cake;
   index: number;
@@ -173,6 +175,7 @@ function CakeEditor({
   onChange: (cake: Cake) => void;
   onRemove: () => void;
   canRemove: boolean;
+  voiceReview?: boolean;
 }) {
   const update = (patch: Partial<Cake>) => onChange({ ...cake, ...patch });
   const updateRequirement = (id: string, patch: Partial<Requirement>) =>
@@ -258,6 +261,24 @@ function CakeEditor({
             disabled={disabled}
           />
         </label>
+        {voiceReview && (
+          <>
+            <label>
+              Pricing category (optional)
+              <select value={cake.tier ?? ""} onChange={e => update({ tier: (e.target.value || null) as Cake["tier"] })} disabled={disabled}>
+                <option value="">Not specified</option>
+                <option value="simple">Simple</option>
+                <option value="standard">Standard</option>
+                <option value="special">Special</option>
+              </select>
+            </label>
+            <label>
+              Base price (₹, optional)
+              <input type="number" min="0" step="0.01" max="1000000" value={rupees(cake.base_price_paise)}
+                onChange={e => update({ base_price_paise: toPaise(e.target.value) })} disabled={disabled} placeholder="Not specified" />
+            </label>
+          </>
+        )}
         <label>
           Agreed cake price (₹)
           <input
@@ -329,6 +350,13 @@ function CakeEditor({
                   </button>
                 )}
               </div>
+              {voiceReview && (
+                <label>
+                  Requirement note (optional)
+                  <input value={requirement.note} maxLength={1000} disabled={disabled}
+                    onChange={e => updateRequirement(requirement.id, { note: e.target.value })} />
+                </label>
+              )}
               <div className="requirement-meta">
                 <label className="sr-only" htmlFor={`type-${requirement.id}`}>
                   Requirement type
@@ -407,14 +435,24 @@ export default function OrderEditor({
   customers,
   ownerId,
   isNew,
+  voiceReview,
+  onVoiceSaved,
+  onVoiceSavingChange,
 }: {
   initial: Order;
   customers: Customer[];
   ownerId: string;
   isNew: boolean;
+  voiceReview?: Pick<VoiceOrderReview, "fulfillmentUnspecified" | "feeUnspecified">;
+  onVoiceSaved?: (order: Order) => void;
+  onVoiceSavingChange?: (busy: boolean) => void;
 }) {
   const router = useRouter();
   const [order, setOrder] = useState(initial);
+  const [fulfillmentUnspecified, setFulfillmentUnspecified] = useState(voiceReview?.fulfillmentUnspecified ?? false);
+  const [feeUnspecified, setFeeUnspecified] = useState(voiceReview?.feeUnspecified ?? false);
+  const voiceMode = Boolean(voiceReview);
+  const deliveryPending = voiceMode && (fulfillmentUnspecified || (order.fulfillment === "delivery" && feeUnspecified));
   const [recover, setRecover] = useState<StoredDraft | null>(null);
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
@@ -425,11 +463,13 @@ export default function OrderEditor({
   const closed =
     initial.status === "completed" || initial.status === "cancelled";
   const disabled = saving || closed || Boolean(recover);
+  const recoveryRequestId = isNew ? null : initial.request_id;
   useEffect(() => {
+    if (voiceMode) return;
     // Browser storage is read only after hydration; the server never receives a local draft.
     const stored = readDraft(key);
     if (stored && !closed) {
-      if (!isNew && stored.order.request_id === initial.request_id) {
+      if (!isNew && stored.order.request_id === recoveryRequestId) {
         try {
           localStorage.removeItem(key);
         } catch {
@@ -440,8 +480,9 @@ export default function OrderEditor({
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setRecover(stored);
     }
-  }, [key, closed, isNew, initial.request_id]);
+  }, [key, closed, isNew, recoveryRequestId, voiceMode]);
   function persist(next: Order) {
+    if (voiceMode) return; // Voice items remain separate, in memory until explicitly saved.
     try {
       localStorage.setItem(
         key,
@@ -460,6 +501,7 @@ export default function OrderEditor({
     persist(next);
   }
   function discard() {
+    if (voiceMode) return;
     try {
       localStorage.removeItem(key);
     } catch {
@@ -479,6 +521,12 @@ export default function OrderEditor({
       !window.confirm("Mark this order now fulfilled by pickup or delivery?")
     )
       return;
+    if (voiceMode && deliveryPending) {
+      setMessage(fulfillmentUnspecified
+        ? "Choose pickup or delivery before saving."
+        : "Enter the delivery charge, or 0 for free delivery.");
+      return;
+    }
     const next = {
       ...order,
       status,
@@ -492,6 +540,7 @@ export default function OrderEditor({
     }
     inFlight.current = true;
     setSaving(true);
+    onVoiceSavingChange?.(true);
     setMessage("");
     setOrder(next);
     persist(next);
@@ -505,22 +554,27 @@ export default function OrderEditor({
       setDirty(false);
       setOrder({ ...next, revision: result.revision });
       setMessage("Saved to the bakery.");
+      if (voiceMode) {
+        onVoiceSaved?.({ ...next, revision: result.revision });
+        return;
+      }
       if (isNew) router.replace(`/studio/orders/${next.id}`);
       router.refresh();
     } catch {
       setMessage(
-        "Connection interrupted. Your local draft is retained. Retry saving.",
+        voiceMode ? "Connection interrupted. This review item is retained. Retry saving." : "Connection interrupted. Your local draft is retained. Retry saving.",
       );
     } finally {
       inFlight.current = false;
       setSaving(false);
+      onVoiceSavingChange?.(false);
     }
   }
   const stale =
     recover && !isNew && recover.order.revision !== initial.revision;
   return (
-    <div className="editor">
-      <div className="page-heading">
+    <div className={voiceMode ? "editor voice-item-editor" : "editor"}>
+      {!voiceMode && <div className="page-heading">
         <Link href="/studio/orders" className="back-link">
           ← Orders
         </Link>
@@ -534,7 +588,7 @@ export default function OrderEditor({
                 ? "Add cakes and the details that matter."
                 : `Saved · ${initial.status}`}
         </p>
-      </div>
+      </div>}
       {recover && (
         <section className="notice" role="status">
           <strong>Unsaved draft found</strong>
@@ -571,22 +625,10 @@ export default function OrderEditor({
           </div>
         </section>
       )}
-      {isNew && (
-        <section className="voice-preview">
-          <div>
-            <strong>Speak your order</strong>
-            <p>
-              Hindi, English and Hinglish voice entry is planned for the next
-              prototype.
-            </p>
-          </div>
-          <span aria-hidden="true">🎙</span>
-        </section>
-      )}
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          void submit(order.status);
+          if (!voiceMode) void submit(order.status);
         }}
         className="fields editor-form"
       >
@@ -622,10 +664,13 @@ export default function OrderEditor({
                   />
                 </label>
               </div>
-              {order.requested_date && (
-                <p className="muted">
-                  Customer requested {order.requested_date}
-                </p>
+              {voiceMode ? (
+                <label>
+                  Requested date (optional)
+                  <input type="date" value={order.requested_date ?? ""} onChange={e => change({ requested_date: e.target.value || null })} />
+                </label>
+              ) : order.requested_date && (
+                <p className="muted">Customer requested {order.requested_date}</p>
               )}
               <label>
                 Occasion
@@ -646,7 +691,7 @@ export default function OrderEditor({
                 >
                   <option value="phone">Phone call</option>
                   <option value="whatsapp">WhatsApp</option>
-                  <option value="other">Other</option>
+                  <option value="other">{voiceMode ? "Other / not specified" : "Other"}</option>
                   <option value="website">Website</option>
                 </select>
               </label>
@@ -655,25 +700,35 @@ export default function OrderEditor({
                   <button
                     type="button"
                     key={method}
-                    className={order.fulfillment === method ? "selected" : ""}
-                    aria-pressed={order.fulfillment === method}
-                    onClick={() =>
-                      change({
-                        fulfillment: method,
-                        delivery_fee_paise:
-                          method === "delivery"
-                            ? order.fulfillment === "delivery"
-                              ? order.delivery_fee_paise
-                              : DELIVERY_FEE
-                            : 0,
-                      })
-                    }
+                    className={!fulfillmentUnspecified && order.fulfillment === method ? "selected" : ""}
+                    aria-pressed={!fulfillmentUnspecified && order.fulfillment === method}
+                    onClick={() => {
+                      if (voiceMode) {
+                        // An explicit pickup selection clears any delivery charge.
+                        // Switching to delivery never inserts an invented price.
+                        if (method === "pickup") {
+                          change({ fulfillment: method, delivery_fee_paise: 0 });
+                          setFeeUnspecified(true);
+                        } else {
+                          const preserve = fulfillmentUnspecified || order.fulfillment === "delivery";
+                          if (!preserve) setFeeUnspecified(true);
+                          change({ fulfillment: method, delivery_fee_paise: preserve ? order.delivery_fee_paise : 0 });
+                        }
+                        setFulfillmentUnspecified(false);
+                      } else {
+                        change({
+                          fulfillment: method,
+                          delivery_fee_paise: method === "delivery" ? order.fulfillment === "delivery" ? order.delivery_fee_paise : DELIVERY_FEE : 0,
+                        });
+                      }
+                    }}
                   >
                     {method === "pickup" ? "Pickup" : "Delivery"}
                   </button>
                 ))}
               </div>
-              {order.fulfillment === "delivery" && (
+              {voiceMode && fulfillmentUnspecified && <p className="muted">Fulfillment not specified. Select pickup or delivery.</p>}
+              {!fulfillmentUnspecified && order.fulfillment === "delivery" && (
                 <>
                   <label>
                     Delivery address
@@ -695,12 +750,12 @@ export default function OrderEditor({
                       step="0.01"
                       max="1000000"
                       inputMode="decimal"
-                      value={rupees(order.delivery_fee_paise)}
-                      onChange={(e) =>
-                        change({
-                          delivery_fee_paise: toPaise(e.target.value) ?? 0,
-                        })
-                      }
+                      value={voiceMode && feeUnspecified ? "" : rupees(order.delivery_fee_paise)}
+                      placeholder={voiceMode ? "Enter charge or 0" : undefined}
+                      onChange={(e) => {
+                        if (voiceMode) setFeeUnspecified(e.target.value === "");
+                        change({ delivery_fee_paise: toPaise(e.target.value) ?? 0 });
+                      }}
                     />
                   </label>
                 </>
@@ -715,6 +770,7 @@ export default function OrderEditor({
                 cake={cake}
                 disabled={disabled}
                 canRemove={order.cakes.length > 1}
+                voiceReview={voiceMode}
                 onRemove={() => {
                   if (
                     window.confirm(
@@ -762,11 +818,11 @@ export default function OrderEditor({
               </div>
               <div className="row spread">
                 <span>Delivery charge</span>
-                <strong>{formatPrice(order.delivery_fee_paise)}</strong>
+                <strong>{deliveryPending ? "Not specified" : formatPrice(order.delivery_fee_paise)}</strong>
               </div>
               <div className="row spread total-line">
                 <h2>Order total</h2>
-                <strong>{formatPrice(orderTotal(order))}</strong>
+                <strong>{deliveryPending ? "Pending" : formatPrice(orderTotal(order))}</strong>
               </div>
             </section>
             {initial.status === "inquiry" && (
@@ -827,7 +883,7 @@ export default function OrderEditor({
             )}
           </div>
         </fieldset>
-        <div className="save-footer">
+        <div className={voiceMode ? "save-footer voice-save-footer" : "save-footer"}>
           {storageFailed && (
             <p className="notice" role="alert">
               Local draft recovery is unavailable. Save before closing the app.

@@ -4,6 +4,7 @@
 import { useRef, useState } from "react";
 import type { FormEvent } from "react";
 import type { Task, TaskInput } from "@/lib/tasks";
+import TaskFields from "@/components/task-fields";
 import {
   createTask,
   updateTask,
@@ -127,59 +128,7 @@ export default function TaskBoard({ tasks, today }: Props) {
       <form onSubmit={submit} className="space-y-3">
         <h2>{editingId ? "Edit task" : "New task"}</h2>
 
-        <label className="block">
-          Task
-          <input
-            className="block w-full rounded border p-3"
-            required
-            maxLength={200}
-            value={draft.title}
-            onChange={(e) =>
-              setDraft({ ...draft, title: e.target.value })
-            }
-            placeholder="Buy fresh cream..."
-          />
-        </label>
-
-        <label className="block">
-          Notes
-          <textarea
-            className="block w-full rounded border p-3"
-            maxLength={4000}
-            value={draft.notes}
-            onChange={(e) =>
-              setDraft({ ...draft, notes: e.target.value })
-            }
-          />
-        </label>
-
-        <label className="block">
-          Due date (optional)
-          <input
-            type="date"
-            value={draft.due_date ?? ""}
-            onChange={(e) =>
-              setDraft({
-                ...draft,
-                due_date: e.target.value || null,
-              })
-            }
-          />
-        </label>
-
-        <label className="flex gap-2">
-          <input
-            type="checkbox"
-            checked={draft.is_important}
-            onChange={(e) =>
-              setDraft({
-                ...draft,
-                is_important: e.target.checked,
-              })
-            }
-          />
-          Important
-        </label>
+        <TaskFields draft={draft} onChange={setDraft} disabled={busy} />
 
         <button className="primary" disabled={busy}>
           {busy

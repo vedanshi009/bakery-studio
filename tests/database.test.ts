@@ -138,6 +138,7 @@ beforeAll(async () => {
   await db.exec("reset role");
   await db.query("update public.orders set fulfillment='pickup',delivery_fee_paise=0 where id=$1", [legacyOrder]);
   await db.exec(readFileSync("supabase/migrations/202612220002_payment_integrity.sql", "utf8"));
+  await db.exec(readFileSync("supabase/migrations/202612250001_optional_customer_phone.sql", "utf8"));
   expect(await paymentSummary(legacyOrder)).toMatchObject({ paid_paise: 8000, cash_on_delivery: false, total_paise: null });
   expect((await db.query("select id from public.payments where order_id=$1", [legacyOrder])).rows).toHaveLength(2);
   expect((await db.query("select revision from public.orders where id=$1", [legacyOrder])).rows[0]).toEqual({ revision: 1 });
