@@ -1,3 +1,6 @@
+import Link from "next/link";
+import SavedOrderSummary from "@/components/saved-order-summary";
+import { dateLabel, timeLabel } from "@/components/order-card";
 import { notFound } from "next/navigation";
 import { requireOwner } from "@/lib/supabase";
 import { getOrder, listCustomers } from "@/lib/orders";
@@ -20,13 +23,7 @@ export default async function OrderPage({
   if (!order) notFound();
   return (
     <>
-      <OrderEditor
-        key={`${order.id}:${order.revision}`}
-        initial={order}
-        customers={customers}
-        ownerId={user.id}
-        isNew={false}
-      />
+      <header className="page-heading saved-order-heading"><Link href="/studio/orders" className="back-link">← Orders</Link><div className="row spread"><h1>{order.customer?.name || "Order"}</h1><span className={`status status-${order.status}`}>{order.status}</span></div><p className="muted">{dateLabel(order.due_date)}{order.fulfillment_time && ` · ${timeLabel(order.fulfillment_time)}`} · {order.fulfillment}</p>{order.occasion && <p>{order.occasion}</p>}{order.fulfillment === "delivery" && order.delivery_address && <p>{order.delivery_address}</p>}{order.customer && <Link className="text-button" href={`/studio/payments?customer=${order.customer.id}`}>Customer payment history →</Link>}</header>
       {payments.ok ? (
         <PaymentPanel
           key={`${user.id}:${order.id}`}
@@ -41,6 +38,14 @@ export default async function OrderPage({
           <p className="notice">{payments.error}</p>
         </section>
       )}
+      <SavedOrderSummary order={order} />
+      <OrderEditor
+        key={`${order.id}:${order.revision}`}
+        initial={order}
+        customers={customers}
+        ownerId={user.id}
+        isNew={false}
+      />
     </>
   );
 }

@@ -50,6 +50,7 @@ export default function PaymentPanel({
   history: Payment[];
   paymentRevision: number;
 }) {
+  const [formOpen, setFormOpen] = useState(false);
   const [draft, setDraft] = useState(newDraft);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -88,6 +89,7 @@ export default function PaymentPanel({
   }
 
   function correct(payment: Payment) {
+    setFormOpen(true);
     setDraft({
       ...newDraft(),
       amount: String(payment.amount_paise / 100),
@@ -184,20 +186,24 @@ export default function PaymentPanel({
   }
 
   return (
-    <section className="panel fields mt-4" aria-labelledby="payment-heading">
+    <section className="panel fields payment-workspace" id="payments" aria-labelledby="payment-heading">
       <h2 id="payment-heading">Payments</h2>
       <p className="muted">Based on saved order prices.</p>
-      <div className="row spread">
-        <span>Order total</span>
-        <strong>{formatPaymentAmount(summary.total_paise)}</strong>
-      </div>
-      <div className="row spread">
-        <span>Received</span>
-        <strong>{formatPaymentAmount(summary.paid_paise)}</strong>
-      </div>
-      <div className="row spread">
-        <span>Balance</span>
-        <strong>{balance === null ? "Pending final price" : formatPaymentAmount(balance)}</strong>
+      <div className="payment-hero">
+        <div className="payment-hero-top">
+          <div><span>Outstanding balance</span>
+          <strong className="payment-balance">{balance === null ? "Price pending" : formatPaymentAmount(balance)}</strong></div>
+          {summary.total_paise !== null && summary.total_paise > 0 && (() => {
+            const percent = Math.max(0, Math.min(100, Math.round(summary.paid_paise / summary.total_paise * 100)));
+            return <svg className="payment-ring" viewBox="0 0 64 64" role="img" aria-label={`${percent}% paid`}>
+              <circle cx="32" cy="32" r="26" fill="none" stroke="#dfc7c1" strokeWidth="5" />
+              <circle cx="32" cy="32" r="26" fill="none" stroke="#397d70" strokeWidth="5" pathLength="100" strokeDasharray={`${percent} 100`} strokeLinecap="round" transform="rotate(-90 32 32)" />
+              <text x="32" y="36" textAnchor="middle" fontSize="13" fill="#397d70">{percent}%</text>
+            </svg>;
+          })()}
+        </div>
+        <div className="payment-metrics"><div><span>Order total</span><strong>{formatPaymentAmount(summary.total_paise)}</strong></div><div><span>Received</span><strong>{formatPaymentAmount(summary.paid_paise)}</strong></div></div>
+        <button type="button" className="primary" disabled={busy} aria-expanded={formOpen} onClick={() => setFormOpen(v => !v)}>{formOpen ? "Hide payment form" : "+ Record payment"}</button>
       </div>
       {Boolean(summary.credit_paise) && (
         <div className="row spread">
@@ -233,7 +239,7 @@ export default function PaymentPanel({
           </button>
         </section>
       ))}
-      <form className="fields" onSubmit={submit}>
+      <form className="fields" onSubmit={submit} hidden={!formOpen}>
         <h3>{draft.supersedesId ? "Correct receipt" : "Record payment"}</h3>
         {draft.supersedesId && (
           <p className="muted">
@@ -312,7 +318,7 @@ export default function PaymentPanel({
       </form>
       {message && <p role="status">{message}</p>}
 
-      <h3>Payment history</h3>
+      <details className="payment-history"><summary>Payment history · {history.length} receipts</summary>
       {!history.length ? (
         <p className="muted">No payments recorded.</p>
       ) : (
@@ -347,6 +353,7 @@ export default function PaymentPanel({
           ))}
         </ul>
       )}
+      </details>
     </section>
   );
 }

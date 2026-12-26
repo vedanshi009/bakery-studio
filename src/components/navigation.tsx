@@ -7,6 +7,7 @@ const links = [
   { href: "/studio/orders", label: "Orders", icon: "▤" },
   { href: "/studio/calendar", label: "Calendar", icon: "◫" },
   { href: "/studio/tasks", label: "Tasks", icon: "☑" },
+  { href: "/studio/payments", label: "Payments", icon: "₹" },
 ];
 export default function Navigation() {
   const path = usePathname();

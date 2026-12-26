@@ -118,7 +118,7 @@ export function extractionRules(now = new Date()) {
     "- Never guess or invent missing values. Use null for any missing scalar field and [] for empty arrays.",
     "- Put uncertain, conflicting, or incomplete details in ambiguities with the affected field path and a brief reason.",
     "- The pricing tier (simple/standard/special) is only set when explicitly stated as a pricing category. Physical tiers/layers (e.g. two-tier cake) are design or notes, not pricing tier.",
-    "- Keep output concise and in English except for proper nouns, flavours, and exact cake inscriptions which should be preserved as stated.",
+    "- Use English for structured fields, including flavour, occasion, task titles and notes. Transliterate customer names into Latin script without guessing spelling; flag uncertain names. Preserve exact cake inscriptions in their original language. All cakes are eggless by default: do not add eggless labels or checklist items solely for that default. Preserve explicit special requests such as sugar-free or buttercream in notes.",
   ];
 }
 

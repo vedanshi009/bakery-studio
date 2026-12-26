@@ -168,6 +168,7 @@ function CakeEditor({
   onRemove,
   canRemove,
   voiceReview = false,
+  initiallyExpanded = false,
 }: {
   cake: Cake;
   index: number;
@@ -176,7 +177,9 @@ function CakeEditor({
   onRemove: () => void;
   canRemove: boolean;
   voiceReview?: boolean;
+  initiallyExpanded?: boolean;
 }) {
+  const [expanded, setExpanded] = useState(initiallyExpanded || voiceReview || !cake.flavour || cake.weight_kg === null || cake.price_paise === null || cake.requirements.some(r => !r.done));
   const update = (patch: Partial<Cake>) => onChange({ ...cake, ...patch });
   const updateRequirement = (id: string, patch: Partial<Requirement>) =>
     update({
@@ -187,7 +190,9 @@ function CakeEditor({
   return (
     <section className="panel fields cake-editor">
       <div className="row spread cake-heading">
-        <h2>Cake {index + 1}</h2>
+        <button type="button" className="cake-summary-toggle" aria-expanded={expanded} onClick={() => setExpanded(v => !v)}>
+          <span className="cake-summary-main"><span className="cake-summary-icon" aria-hidden="true">🍰</span><span className="cake-summary-copy"><strong>Cake {index + 1} · {cake.flavour || "Flavour pending"}</strong><small>{cake.weight_kg === null ? "Weight pending" : `${cake.weight_kg} kg`} · {formatPrice(cake.price_paise)} · {cake.prepared ? "Prepared" : `${cake.requirements.filter(r => r.done).length}/${cake.requirements.length} checks`}</small>{cake.design && <small>{cake.design}</small>}</span></span><span className="cake-summary-chevron" aria-hidden="true">{expanded ? "⌃" : "⌄"}</span>
+        </button>
         {canRemove && !disabled && (
           <button
             type="button"
@@ -198,7 +203,7 @@ function CakeEditor({
           </button>
         )}
       </div>
-      <div className="fields cake-details">
+      <div className="fields cake-details" hidden={!expanded}>
         <div className="two-columns">
           <label>
             Flavour
@@ -570,6 +575,8 @@ export default function OrderEditor({
       onVoiceSavingChange?.(false);
     }
   }
+  const [showSavedEditor, setShowSavedEditor] = useState(false);
+  const compactSaved = !isNew && !voiceMode;
   const stale =
     recover && !isNew && recover.order.revision !== initial.revision;
   return (
@@ -578,7 +585,7 @@ export default function OrderEditor({
         <Link href="/studio/orders" className="back-link">
           ← Orders
         </Link>
-        <h1>{isNew ? "New order" : order.customer?.name || "Order details"}</h1>
+        {isNew ? <h1>New order</h1> : <h2>Order details</h2>}
         <p className="muted">
           {closed
             ? `Order ${initial.status}`
@@ -625,7 +632,10 @@ export default function OrderEditor({
           </div>
         </section>
       )}
+      {compactSaved && <button type="button" className="secondary" aria-expanded={showSavedEditor || Boolean(recover) || dirty} aria-controls="saved-order-form" onClick={() => setShowSavedEditor(v => !v)} disabled={Boolean(recover) || dirty || saving}>{showSavedEditor || recover || dirty ? "Editing order details" : closed ? "View full order details" : "Edit order / preparation checklist"}</button>}
       <form
+        id={compactSaved ? "saved-order-form" : undefined}
+        hidden={compactSaved && !showSavedEditor && !recover && !dirty}
         onSubmit={(e) => {
           e.preventDefault();
           if (!voiceMode) void submit(order.status);
@@ -771,6 +781,7 @@ export default function OrderEditor({
                 disabled={disabled}
                 canRemove={order.cakes.length > 1}
                 voiceReview={voiceMode}
+                initiallyExpanded={isNew}
                 onRemove={() => {
                   if (
                     window.confirm(
@@ -876,10 +887,7 @@ export default function OrderEditor({
                 </section>
               )}
             {order.transcript && (
-              <section className="panel">
-                <h2>Original transcript</h2>
-                <p className="transcript">{order.transcript}</p>
-              </section>
+              <details className="panel"><summary>Voice excerpt</summary><p className="transcript">{order.transcript}</p></details>
             )}
           </div>
         </fieldset>
