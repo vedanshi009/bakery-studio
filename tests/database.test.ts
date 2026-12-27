@@ -139,6 +139,8 @@ beforeAll(async () => {
   await db.query("update public.orders set fulfillment='pickup',delivery_fee_paise=0 where id=$1", [legacyOrder]);
   await db.exec(readFileSync("supabase/migrations/202612220002_payment_integrity.sql", "utf8"));
   await db.exec(readFileSync("supabase/migrations/202612250001_optional_customer_phone.sql", "utf8"));
+  await db.exec(readFileSync("supabase/migrations/202612260001_order_lifecycle.sql", "utf8"));
+  expect((await db.query("select status from public.orders where id=$1", ["20000000-0000-4000-8000-000000000002"])).rows[0]).toEqual({ status: "preparing" });
   expect(await paymentSummary(legacyOrder)).toMatchObject({ paid_paise: 8000, cash_on_delivery: false, total_paise: null });
   expect((await db.query("select id from public.payments where order_id=$1", [legacyOrder])).rows).toHaveLength(2);
   expect((await db.query("select revision from public.orders where id=$1", [legacyOrder])).rows[0]).toEqual({ revision: 1 });
@@ -546,26 +548,12 @@ describe("atomic order migration and owner policies", () => {
       ).rows,
     ).toHaveLength(0);
   });
-  it("prevents completing an unprepared order and rolls back invalid mutations", async () => {
+  it("allows completion without cake-prepared flags and retains reminders history", async () => {
     const order = sample();
     order.revision = await save(order);
-    await expect(
-      save({ ...order, status: "completed", request_id: crypto.randomUUID() }),
-    ).rejects.toThrow("Every cake");
-    const current = (
-      await db.query<{ revision: number; status: string }>(
-        "select revision,status from public.orders",
-      )
-    ).rows[0];
-    expect(current).toEqual({ revision: 1, status: "confirmed" });
-    order.cakes.forEach((c) => (c.prepared = true));
-    order.status = "completed";
-    order.request_id = crypto.randomUUID();
-    expect(await save(order)).toBe(2);
-    expect(
-      (await db.query("select id from public.reminders where state='pending'"))
-        .rows,
-    ).toHaveLength(0);
+    expect(await save({ ...order, status: "completed", request_id: crypto.randomUUID() })).toBe(2);
+    expect((await db.query("select state from public.reminders where order_id=$1", [order.id])).rows).toEqual([{ state: "invalidated" }]);
+    expect((await db.query("select prepared from public.cake_items where order_id=$1", [order.id])).rows).toEqual([{ prepared: false }, { prepared: false }]);
   });
   it("rolls back an invalid cake and rejects stale concurrent edits", async () => {
     const order = sample();
@@ -740,5 +728,74 @@ describe("atomic order migration and owner policies", () => {
         other,
       ]),
     ).rejects.toThrow(/row-level security/);
+  });
+});
+
+
+describe("Day 7 narrow lifecycle actions", () => {
+  async function status(orderId: string, revision: number, target: string, requestId = crypto.randomUUID()) {
+    const result = await db.query<{ change_order_status: number }>(
+      "select public.change_order_status($1,$2,$3,$4)", [orderId, revision, target, requestId],
+    );
+    return result.rows[0].change_order_status;
+  }
+
+  it("marks done without prep checks, preserves the outstanding balance, and undoes with a new reminder", async () => {
+    const order = sample();
+    order.cakes[1].price_paise = 20000;
+    expect(await save(order)).toBe(1);
+    const receipt = payment(order.id, 50000);
+    await record(receipt);
+    const before = (await db.query("select * from public.cake_items where order_id=$1 order by position", [order.id])).rows;
+    const doneId = crypto.randomUUID();
+    expect(await status(order.id, 1, "completed", doneId)).toBe(2);
+    expect(await status(order.id, 1, "completed", doneId)).toBe(2);
+    expect(await paymentSummary(order.id)).toMatchObject({ order_status: "completed", paid_paise: 50000, outstanding_paise: 60000 });
+    expect((await db.query("select state from public.reminders where order_id=$1", [order.id])).rows).toEqual([{ state: "invalidated" }]);
+    expect(await status(order.id, 2, "confirmed")).toBe(3);
+    expect(await status(order.id, 1, "completed", doneId)).toBe(2);
+    expect(await paymentSummary(order.id)).toMatchObject({ order_status: "confirmed", paid_paise: 50000, outstanding_paise: 60000 });
+    expect((await db.query("select * from public.cake_items where order_id=$1 order by position", [order.id])).rows).toEqual(before);
+    expect((await db.query("select schedule_revision,state from public.reminders where order_id=$1 order by schedule_revision", [order.id])).rows).toEqual([
+      { schedule_revision: 1, state: "invalidated" }, { schedule_revision: 2, state: "pending" },
+    ]);
+    expect((await db.query("select from_status,to_status,revision from public.order_status_history where order_id=$1 order by revision", [order.id])).rows).toEqual([
+      { from_status: "draft", to_status: "confirmed", revision: 1 },
+      { from_status: "confirmed", to_status: "completed", revision: 2 },
+      { from_status: "completed", to_status: "confirmed", revision: 3 },
+    ]);
+  });
+
+  it("cancels without refunding, rejects stale competing actions, and keeps receipt history", async () => {
+    const order = sample();
+    order.cakes[1].price_paise = 20000;
+    await save(order);
+    const receipt = payment(order.id, 50000);
+    await record(receipt);
+    const cancelId = crypto.randomUUID();
+    expect(await status(order.id, 1, "cancelled", cancelId)).toBe(2);
+    await expect(status(order.id, 1, "completed")).rejects.toMatchObject({ code: "40001" });
+    await expect(status(order.id, 1, "completed", cancelId)).rejects.toMatchObject({ code: "22023" });
+    await expect(status(order.id, 2, "confirmed")).rejects.toMatchObject({ code: "22023" });
+    expect(await paymentSummary(order.id)).toMatchObject({ order_status: "cancelled", paid_paise: 50000, outstanding_paise: 0, collection_status: "excluded" });
+    expect((await db.query("select id from public.payments where order_id=$1", [order.id])).rows).toEqual([{ id: receipt.id }]);
+    expect((await db.query("select state from public.reminders where order_id=$1", [order.id])).rows).toEqual([{ state: "invalidated" }]);
+  });
+
+  it("keeps authorization at the database and rejects obsolete and invalid transitions", async () => {
+    const order = sample();
+    expect(await save(order)).toBe(1);
+    await expect(save({ ...order, revision: 1, request_id: crypto.randomUUID(), status: "preparing" })).rejects.toThrow("Invalid status transition");
+    await expect(status(order.id, 1, "ready")).rejects.toMatchObject({ code: "22023" });
+    await actAs(other);
+    await expect(status(order.id, 1, "completed")).rejects.toMatchObject({ code: "42501" });
+    expect((await db.query("select * from public.order_status_history where order_id=$1", [order.id])).rows).toEqual([]);
+    await db.exec("reset role; set role anon");
+    await expect(status(order.id, 1, "completed")).rejects.toMatchObject({ code: "42501" });
+    await actAs(owner);
+    const draft = newOrder();
+    expect(await save(draft)).toBe(1);
+    await expect(status(draft.id, 1, "completed")).rejects.toMatchObject({ code: "22023" });
+    expect(await status(draft.id, 1, "cancelled")).toBe(2);
   });
 });

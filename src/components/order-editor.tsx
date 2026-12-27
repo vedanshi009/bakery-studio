@@ -4,9 +4,11 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { saveOrder } from "@/app/actions";
+import { changeOrderStatus } from "@/app/order-status-actions";
 import type { VoiceOrderReview } from "@/lib/voice-drafts";
 import {
-  allowedStatuses,
+  displayStatus,
+  isActive,
   DELIVERY_FEE,
   formatPrice,
   newCake,
@@ -191,7 +193,7 @@ function CakeEditor({
     <section className="panel fields cake-editor">
       <div className="row spread cake-heading">
         <button type="button" className="cake-summary-toggle" aria-expanded={expanded} onClick={() => setExpanded(v => !v)}>
-          <span className="cake-summary-main"><span className="cake-summary-icon" aria-hidden="true">🍰</span><span className="cake-summary-copy"><strong>Cake {index + 1} · {cake.flavour || "Flavour pending"}</strong><small>{cake.weight_kg === null ? "Weight pending" : `${cake.weight_kg} kg`} · {formatPrice(cake.price_paise)} · {cake.prepared ? "Prepared" : `${cake.requirements.filter(r => r.done).length}/${cake.requirements.length} checks`}</small>{cake.design && <small>{cake.design}</small>}</span></span><span className="cake-summary-chevron" aria-hidden="true">{expanded ? "⌃" : "⌄"}</span>
+          <span className="cake-summary-main"><span className="cake-summary-icon" aria-hidden="true">🍰</span><span className="cake-summary-copy"><strong>Cake {index + 1} · {cake.flavour || "Flavour pending"}</strong><small>{cake.weight_kg === null ? "Weight pending" : `${cake.weight_kg} kg`} · {formatPrice(cake.price_paise)}{cake.requirements.length > 0 && ` · ${cake.requirements.filter(r => r.done).length}/${cake.requirements.length} checks`}</small>{cake.design && <small>{cake.design}</small>}</span></span><span className="cake-summary-chevron" aria-hidden="true">{expanded ? "⌃" : "⌄"}</span>
         </button>
         {canRemove && !disabled && (
           <button
@@ -411,15 +413,6 @@ function CakeEditor({
             </button>
           )}
         </div>
-        <label className="check-row">
-          <input
-            type="checkbox"
-            checked={cake.prepared}
-            onChange={(e) => update({ prepared: e.target.checked })}
-            disabled={disabled}
-          />{" "}
-          <span>Mark this cake prepared</span>
-        </label>
       </div>
     </section>
   );
@@ -459,6 +452,7 @@ export default function OrderEditor({
   const voiceMode = Boolean(voiceReview);
   const deliveryPending = voiceMode && (fulfillmentUnspecified || (order.fulfillment === "delivery" && feeUnspecified));
   const [recover, setRecover] = useState<StoredDraft | null>(null);
+  const [draftLoaded, setDraftLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [message, setMessage] = useState("");
@@ -473,6 +467,8 @@ export default function OrderEditor({
     if (voiceMode) return;
     // Browser storage is read only after hydration; the server never receives a local draft.
     const stored = readDraft(key);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setDraftLoaded(true);
     if (stored && !closed) {
       if (!isNew && stored.order.request_id === recoveryRequestId) {
         try {
@@ -482,7 +478,6 @@ export default function OrderEditor({
         }
         return;
       }
-      // eslint-disable-next-line react-hooks/set-state-in-effect
       setRecover(stored);
     }
   }, [key, closed, isNew, recoveryRequestId, voiceMode]);
@@ -515,17 +510,8 @@ export default function OrderEditor({
     setRecover(null);
   }
   async function submit(status: Status) {
-    if (inFlight.current || disabled) return;
-    if (
-      status === "cancelled" &&
-      !window.confirm("Cancel this order? Its pending reminders will stop.")
-    )
-      return;
-    if (
-      status === "completed" &&
-      !window.confirm("Mark this order now fulfilled by pickup or delivery?")
-    )
-      return;
+    if (inFlight.current || disabled || awaitingStatus || statusRefresh) return;
+    if (status !== initial.status && status !== "confirmed") return;
     if (voiceMode && deliveryPending) {
       setMessage(fulfillmentUnspecified
         ? "Choose pickup or delivery before saving."
@@ -575,27 +561,82 @@ export default function OrderEditor({
       onVoiceSavingChange?.(false);
     }
   }
+  const [statusMessage, setStatusMessage] = useState("");
+  const statusAttempt = useRef<{ target: "completed" | "cancelled" | "confirmed"; requestId: string } | null>(null);
+  const [pendingTarget, setPendingTarget] = useState<"completed" | "cancelled" | "confirmed" | null>(null);
+  const awaitingStatus = pendingTarget !== null;
+  const [statusRefresh, setStatusRefresh] = useState(false);
+  async function updateStatus(target: "completed" | "cancelled" | "confirmed") {
+    if (inFlight.current || dirty || recover || statusRefresh || !draftLoaded) return;
+    // A retry after an uncertain response must reuse the exact same request.
+    const prior = statusAttempt.current;
+    if (prior && prior.target !== target) return;
+    if (!prior && target === "cancelled" &&
+        !window.confirm("Cancel this order? Reminders stop. Any payments already recorded stay in the ledger. No refund is recorded.")) return;
+    const attempt = prior ?? { target, requestId: crypto.randomUUID() };
+    statusAttempt.current = attempt;
+    inFlight.current = true;
+    setSaving(true);
+    setPendingTarget(target);
+    setStatusMessage("");
+    try {
+      const result = await changeOrderStatus({ orderId: initial.id, revision: initial.revision, target, requestId: attempt.requestId });
+      if (!result.ok) {
+        setStatusMessage(result.error);
+        if (result.rejected) {
+          statusAttempt.current = null;
+          setPendingTarget(null);
+          setStatusRefresh(true);
+        }
+        return;
+      }
+      statusAttempt.current = null;
+      setPendingTarget(null);
+      setStatusRefresh(true);
+      setStatusMessage("Status saved. Refreshing…");
+      router.refresh();
+    } catch {
+      setStatusMessage("Connection interrupted. Retry the same action or reload to check the order.");
+    } finally {
+      inFlight.current = false;
+      setSaving(false);
+    }
+  }
   const [showSavedEditor, setShowSavedEditor] = useState(false);
   const compactSaved = !isNew && !voiceMode;
   const stale =
     recover && !isNew && recover.order.revision !== initial.revision;
   return (
     <div className={voiceMode ? "editor voice-item-editor" : "editor"}>
-      {!voiceMode && <div className="page-heading">
+      {!voiceMode && isNew && <div className="page-heading">
         <Link href="/studio/orders" className="back-link">
           ← Orders
         </Link>
-        {isNew ? <h1>New order</h1> : <h2>Order details</h2>}
-        <p className="muted">
-          {closed
-            ? `Order ${initial.status}`
-            : dirty
-              ? "Unsaved local draft"
-              : isNew
-                ? "Add cakes and the details that matter."
-                : `Saved · ${initial.status}`}
-        </p>
+        <h1>New order</h1>
+        <p className="muted">{dirty ? "Unsaved local draft" : "Add cakes and the details that matter."}</p>
       </div>}
+      {!isNew && !voiceMode && (
+        <section className="panel fields order-lifecycle" aria-label="Order fulfillment">
+          <div className="row spread wrap"><strong>{initial.status === "completed" ? "Order completed" : initial.status === "cancelled" ? "Order cancelled" : displayStatus(initial.status)}</strong>
+            <div className="row wrap order-lifecycle-actions">
+              {isActive(initial.status) && <button type="button" className="primary" disabled={!draftLoaded || saving || dirty || Boolean(recover) || statusRefresh || (awaitingStatus && pendingTarget !== "completed")} onClick={() => void updateStatus("completed")}>{awaitingStatus && pendingTarget === "completed" ? "Retry Done" : "✓ Mark done"}</button>}
+              {!closed && <button type="button" className="text-button danger" disabled={!draftLoaded || saving || dirty || Boolean(recover) || statusRefresh || (awaitingStatus && pendingTarget !== "cancelled")} onClick={() => void updateStatus("cancelled")}>{awaitingStatus && pendingTarget === "cancelled" ? "Retry cancellation" : "Cancel order"}</button>}
+              {initial.status === "completed" && <button type="button" className="secondary" disabled={!draftLoaded || saving || statusRefresh} onClick={() => void updateStatus("confirmed")}>{awaitingStatus ? "Retry undo" : "Undo done"}</button>}
+            </div>
+          </div>
+          {initial.status === "completed" ? <p className="muted">Payments are tracked separately. Undo restores the order and its reminder.</p> : initial.status === "cancelled" ? <p className="muted">Reminders stopped. Payment history is preserved.</p> : isActive(initial.status) ? <p className="muted">Mark done after the cake is handed over.</p> : null}
+          {(dirty || recover) && <p className="muted">Save or discard your edits before changing the order status.</p>}
+          {statusMessage && <p role="status">{statusMessage}</p>}
+          {(awaitingStatus || statusRefresh) && <button type="button" className="text-button" disabled={saving} onClick={() => window.location.reload()}>Reload saved order</button>}
+        </section>
+      )}
+      {!isNew && dirty && <div className="row spread wrap"><p className="muted">Unsaved local draft</p><button type="button" className="text-button" disabled={saving || awaitingStatus || statusRefresh} onClick={() => {
+        if (!window.confirm("Discard unsaved edits to this order?")) return;
+        discard();
+        setOrder(initial);
+        setDirty(false);
+        setMessage("");
+      }}>Discard edits</button></div>}
       {recover && (
         <section className="notice" role="status">
           <strong>Unsaved draft found</strong>
@@ -632,17 +673,17 @@ export default function OrderEditor({
           </div>
         </section>
       )}
-      {compactSaved && <button type="button" className="secondary" aria-expanded={showSavedEditor || Boolean(recover) || dirty} aria-controls="saved-order-form" onClick={() => setShowSavedEditor(v => !v)} disabled={Boolean(recover) || dirty || saving}>{showSavedEditor || recover || dirty ? "Editing order details" : closed ? "View full order details" : "Edit order / preparation checklist"}</button>}
+      {compactSaved && <button type="button" className="secondary" aria-expanded={showSavedEditor || Boolean(recover) || dirty} aria-controls="saved-order-form" onClick={() => setShowSavedEditor(v => !v)} disabled={Boolean(recover) || dirty || saving || awaitingStatus || statusRefresh}>{showSavedEditor || recover || dirty ? "Editing order details" : closed ? "View full order details" : "Edit order"}</button>}
       <form
         id={compactSaved ? "saved-order-form" : undefined}
         hidden={compactSaved && !showSavedEditor && !recover && !dirty}
         onSubmit={(e) => {
           e.preventDefault();
-          if (!voiceMode) void submit(order.status);
+          if (!voiceMode) void submit(initial.status);
         }}
         className="fields editor-form"
       >
-        <fieldset disabled={disabled} className="editor-fieldset">
+        <fieldset disabled={disabled || awaitingStatus || statusRefresh} className="editor-fieldset">
           <div className="editor-details">
             <CustomerInput
               customer={order.customer}
@@ -856,36 +897,6 @@ export default function OrderEditor({
                 </p>
               </section>
             )}
-            {!closed &&
-              initial.status !== "draft" &&
-              initial.status !== "inquiry" && (
-                <section className="panel fields">
-                  <h2>Order status</h2>
-                  <label>
-                    Overall fulfillment
-                    <select
-                      value={order.status}
-                      onChange={(e) =>
-                        change({ status: e.target.value as Status })
-                      }
-                    >
-                      {allowedStatuses(initial.status).map((status) => (
-                        <option value={status} key={status}>
-                          {status === "completed"
-                            ? "Completed (picked up / delivered)"
-                            : status === "ready"
-                              ? "Ready for pickup / delivery"
-                              : status}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <p className="muted">
-                    Cake preparation checks are separate from pickup or delivery
-                    completion.
-                  </p>
-                </section>
-              )}
             {order.transcript && (
               <details className="panel"><summary>Voice excerpt</summary><p className="transcript">{order.transcript}</p></details>
             )}
@@ -912,7 +923,7 @@ export default function OrderEditor({
                   <button
                     type="button"
                     className="secondary"
-                    disabled={disabled}
+                    disabled={disabled || awaitingStatus || statusRefresh}
                     onClick={() => void submit(initial.status)}
                   >
                     {initial.status === "inquiry"
@@ -922,24 +933,14 @@ export default function OrderEditor({
                   <button
                     type="button"
                     className="primary"
-                    disabled={disabled}
+                    disabled={disabled || awaitingStatus || statusRefresh}
                     onClick={() => void submit("confirmed")}
                   >
                     {saving ? "Saving…" : "Confirm order"}
                   </button>
-                  {!isNew && (
-                    <button
-                      type="button"
-                      className="text-button danger"
-                      disabled={disabled}
-                      onClick={() => void submit("cancelled")}
-                    >
-                      Cancel order
-                    </button>
-                  )}
                 </>
               ) : (
-                <button type="submit" className="primary" disabled={disabled}>
+                <button type="submit" className="primary" disabled={disabled || awaitingStatus || statusRefresh}>
                   {saving ? "Saving…" : "Save changes"}
                 </button>
               )}

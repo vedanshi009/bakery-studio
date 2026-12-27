@@ -4,6 +4,7 @@ import {
   allowedStatuses,
   DELIVERY_FEE,
   dueGroup,
+  displayStatus,
   formatPrice,
   localDate,
   newCake,
@@ -80,7 +81,13 @@ describe("bakery order rules", () => {
     order.cakes[0].prepared = true;
     expect(outstanding(order)).toBe(1);
     expect(allowedStatuses("draft")).not.toContain("completed");
-    expect(allowedStatuses("completed")).toEqual(["completed"]);
+    expect(allowedStatuses("completed")).toEqual(["completed", "confirmed"]);
+    expect(allowedStatuses("confirmed")).not.toContain("preparing");
+    expect(allowedStatuses("confirmed")).not.toContain("ready");
+    expect(displayStatus("preparing")).toBe("Confirmed");
+    expect(displayStatus("ready")).toBe("Confirmed");
+    expect(displayStatus("completed")).toBe("Done");
+    expect(orderSchema.safeParse({ ...order, customer: { id: crypto.randomUUID(), name: "Sample", phone: null }, due_date: "2026-12-27", status: "completed", cakes: [newCake()] }).success).toBe(true);
     expect(
       orderSchema.safeParse({ ...order, status: "ready", cakes: [newCake()] })
         .success,
@@ -95,6 +102,9 @@ describe("bakery order rules", () => {
       due_date: "2026-12-21",
     };
     expect(dueGroup(order, now)).toBe("today");
+    expect(dueGroup({ ...order, status: "completed" }, now)).toBe("other");
+    expect(dueGroup({ ...order, status: "cancelled" }, now)).toBe("other");
+    expect(dueGroup({ ...order, status: "preparing" }, now)).toBe("today");
     expect(dueGroup({ ...order, due_date: "2026-12-20" }, now)).toBe("overdue");
     expect(
       dueGroup({ ...order, due_date: addDays(localDate(now), 1) }, now),

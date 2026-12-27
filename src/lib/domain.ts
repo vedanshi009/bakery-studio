@@ -85,15 +85,6 @@ export const orderSchema = z
         path: ["delivery_fee_paise"],
         message: "Pickup has no delivery charge.",
       });
-    if (
-      ["ready", "completed"].includes(order.status) &&
-      (!order.cakes.length || order.cakes.some((c) => !c.prepared))
-    )
-      ctx.addIssue({
-        code: "custom",
-        path: ["cakes"],
-        message: "Mark every cake prepared first.",
-      });
     const ids = [
       ...order.cakes.map((c) => c.id),
       ...order.cakes.flatMap((c) => c.requirements.map((r) => r.id)),
@@ -116,13 +107,19 @@ export function allowedStatuses(status: Status): Status[] {
   const transitions: Record<Status, Status[]> = {
     draft: ["draft", "confirmed", "cancelled"],
     inquiry: ["inquiry", "confirmed", "cancelled"],
-    confirmed: ["confirmed", "preparing", "ready", "completed", "cancelled"],
-    preparing: ["preparing", "ready", "completed", "cancelled"],
-    ready: ["ready", "preparing", "completed", "cancelled"],
-    completed: ["completed"],
+    confirmed: ["confirmed", "completed", "cancelled"],
+    preparing: ["preparing", "confirmed", "completed", "cancelled"],
+    ready: ["ready", "confirmed", "completed", "cancelled"],
+    completed: ["completed", "confirmed"],
     cancelled: ["cancelled"],
   };
   return transitions[status];
+}
+// Older Preparing/Ready rows remain active without exposing those stages.
+export function displayStatus(status: Status): string {
+  if (isActive(status)) return "Confirmed";
+  if (status === "completed") return "Done";
+  return status[0].toUpperCase() + status.slice(1);
 }
 export function orderTotal(order: Order): number | null {
   if (!order.cakes.length || order.cakes.some((c) => c.price_paise === null))

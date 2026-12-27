@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { sortOrders, type Order } from "@/lib/domain";
+import { displayStatus, isActive, sortOrders, type Order, type Status } from "@/lib/domain";
 import OrderCard from "./order-card";
 
 export default function OrderSearch({ orders }: { orders: Order[] }) {
@@ -12,7 +12,7 @@ export default function OrderSearch({ orders }: { orders: Order[] }) {
         `${order.customer?.name ?? ""} ${order.customer?.phone ?? ""} ${order.occasion} ${order.cakes.map((c) => c.flavour).join(" ")}`
           .toLowerCase()
           .includes(query.toLowerCase().trim());
-      return match && (status === "all" || order.status === status);
+      return match && (status === "all" || (status === "confirmed" ? isActive(order.status) : order.status === status));
     }),
   );
   return (
@@ -35,13 +35,11 @@ export default function OrderSearch({ orders }: { orders: Order[] }) {
               "draft",
               "inquiry",
               "confirmed",
-              "preparing",
-              "ready",
               "completed",
               "cancelled",
             ].map((s) => (
               <option key={s} value={s}>
-                {s}
+                {displayStatus(s as Status)}
               </option>
             ))}
           </select>

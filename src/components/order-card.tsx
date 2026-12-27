@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { formatPrice, orderTotal, outstanding, type Order } from "@/lib/domain";
+import { displayStatus, formatPrice, isActive, orderTotal, outstanding, type Order } from "@/lib/domain";
 
 export function dateLabel(date: string | null) {
   if (!date) return "Date pending";
@@ -25,7 +25,6 @@ export default function OrderCard({
   urgent?: boolean;
 }) {
   const remaining = outstanding(order);
-  const prepared = order.cakes.filter((c) => c.prepared).length;
   const openRequirements = order.cakes.flatMap((cake, index) =>
     cake.requirements
       .filter((r) => !r.done)
@@ -45,11 +44,11 @@ export default function OrderCard({
           {dateLabel(order.due_date ?? order.requested_date)}
           {order.fulfillment_time && ` · ${timeLabel(order.fulfillment_time)}`}
         </span>
-        <span className={`status status-${order.status}`}>
+        <span className={`status status-${isActive(order.status) ? "confirmed" : order.status}`}>
           {urgent && "Urgent · "}
           {order.status === "inquiry" && !order.reviewed_at
             ? "Unread inquiry"
-            : order.status}
+            : displayStatus(order.status)}
         </span>
       </div>
       <div className="row spread align-start">
@@ -67,9 +66,9 @@ export default function OrderCard({
             <div key={cake.id} className="row">
               <span
                 aria-hidden="true"
-                className={cake.prepared ? "prepared-dot" : "cake-dot"}
+                className="cake-dot"
               >
-                {cake.prepared ? "✓" : "◦"}
+                🍰
               </span>
               <span>
                 {cake.flavour || "Flavour pending"}
@@ -96,12 +95,12 @@ export default function OrderCard({
       )}
       <div className="card-footer">
         <span>
-          {prepared}/{order.cakes.length} prepared
+          {order.cakes.length} {order.cakes.length === 1 ? "cake" : "cakes"}
         </span>
         <span className={remaining ? "attention-text" : "muted"}>
           {remaining
             ? `${remaining} requirement${remaining === 1 ? "" : "s"} left`
-            : "All requirements checked"}{" "}
+            : "View order"}{" "}
           <span aria-hidden="true">›</span>
         </span>
       </div>

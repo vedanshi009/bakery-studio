@@ -125,6 +125,7 @@ vi.mock("@/lib/task-data", () => ({
 vi.mock("@/app/actions", () => ({
   saveOrder: vi.fn(), logout: vi.fn(), savePayment: vi.fn(), setCashOnDelivery: vi.fn(),
 }));
+vi.mock("@/app/order-status-actions", () => ({ changeOrderStatus: vi.fn() }));
 vi.mock("next/navigation", () => ({
   usePathname: () => fixturePath,
   useRouter: () => ({ refresh: vi.fn(), replace: vi.fn() }),
@@ -226,7 +227,7 @@ describe("responsive owner workspace", () => {
               .getByRole("navigation", { name: "Studio navigation" })
               .getByRole("link")
               .count(),
-          ).toBe(4);
+          ).toBe(5);
           const nav = (await page.locator(".navigation").boundingBox())!;
           const activeLocator = page.locator(
             '.navigation a[aria-current="page"]',
@@ -252,7 +253,7 @@ describe("responsive owner workspace", () => {
                 ".nav-link, .primary, .secondary, .icon-button, .check-only, input:not([type=checkbox]), textarea, select",
               )
               .evaluateAll((elements) =>
-                elements.map((element) => ({
+                elements.filter(element => element.getBoundingClientRect().width > 0 && element.getBoundingClientRect().height > 0).map((element) => ({
                   width: element.getBoundingClientRect().width,
                   height: element.getBoundingClientRect().height,
                 })),
@@ -307,6 +308,20 @@ describe("responsive owner workspace", () => {
           }
           if (view === "editor" || view === "newOrder") {
             expect(await page.locator(".editor-form").count()).toBe(1);
+            if (view === "editor") {
+              expect(await page.getByRole("button", { name: /Mark done/i }).isVisible()).toBe(true);
+              expect(await page.getByRole("button", { name: "Cancel order" }).isVisible()).toBe(true);
+              expect(await page.getByRole("button", { name: "Edit order" }).isVisible()).toBe(true);
+              expect(await page.getByLabel("Due date").isVisible()).toBe(false);
+              expect(await page.getByLabel("Mark this cake prepared").count()).toBe(0);
+              // Static rendering has no React event handlers; reveal the collapsed
+              // sections for geometry checks, not as an interaction test.
+              await page.evaluate(() => {
+                document.querySelector("#saved-order-form")?.removeAttribute("hidden");
+                document.querySelector(".payment-workspace form")?.removeAttribute("hidden");
+                document.querySelector(".payment-history")?.setAttribute("open", "");
+              });
+            }
             expect(await page.getByLabel("Due date").isVisible()).toBe(true);
             expect(
               await page

@@ -65,7 +65,7 @@ export async function saveOrder(
     return {
       ok: false,
       error:
-        "Could not save the order. Your local draft is retained. Review the status, date and cake preparation.",
+        "Could not save the order. Your local draft is retained. Review the order details, date and status.",
     };
   }
   revalidatePath("/studio");

@@ -185,15 +185,16 @@ export default function PaymentPanel({
     }
   }
 
+  const cancelled = summary.order_status === "cancelled";
   return (
     <section className="panel fields payment-workspace" id="payments" aria-labelledby="payment-heading">
       <h2 id="payment-heading">Payments</h2>
       <p className="muted">Based on saved order prices.</p>
       <div className="payment-hero">
         <div className="payment-hero-top">
-          <div><span>Outstanding balance</span>
-          <strong className="payment-balance">{balance === null ? "Price pending" : formatPaymentAmount(balance)}</strong></div>
-          {summary.total_paise !== null && summary.total_paise > 0 && (() => {
+          <div><span>{cancelled ? "Cancelled order" : "Outstanding balance"}</span>
+          <strong className="payment-balance">{cancelled ? "Not due" : balance === null ? "Price pending" : formatPaymentAmount(balance)}</strong></div>
+          {!cancelled && summary.total_paise !== null && summary.total_paise > 0 && (() => {
             const percent = Math.max(0, Math.min(100, Math.round(summary.paid_paise / summary.total_paise * 100)));
             return <svg className="payment-ring" viewBox="0 0 64 64" role="img" aria-label={`${percent}% paid`}>
               <circle cx="32" cy="32" r="26" fill="none" stroke="#dfc7c1" strokeWidth="5" />
@@ -205,6 +206,7 @@ export default function PaymentPanel({
         <div className="payment-metrics"><div><span>Order total</span><strong>{formatPaymentAmount(summary.total_paise)}</strong></div><div><span>Received</span><strong>{formatPaymentAmount(summary.paid_paise)}</strong></div></div>
         <button type="button" className="primary" disabled={busy} aria-expanded={formOpen} onClick={() => setFormOpen(v => !v)}>{formOpen ? "Hide payment form" : "+ Record payment"}</button>
       </div>
+      {cancelled && <p className="notice">Recorded receipts are preserved. Cancellation does not issue or record a refund. This order is excluded from outstanding totals.</p>}
       {Boolean(summary.credit_paise) && (
         <div className="row spread">
           <span>Overpayment / credit</span>
@@ -214,7 +216,7 @@ export default function PaymentPanel({
       <p>
         <strong>{paymentStatusLabels[summary.payment_status]}</strong> · {collectionStatusLabels[summary.collection_status]}
       </p>
-      {summary.fulfillment === "delivery" && (
+      {!cancelled && summary.fulfillment === "delivery" && (
         <label className="check-row">
           <input
             type="checkbox"
@@ -261,7 +263,7 @@ export default function PaymentPanel({
               onChange={(event) => change({ amount: event.target.value, expectedBalance: null })}
             />
           </label>
-          {!draft.supersedesId && balance !== null && balance > 0 && (
+          {!cancelled && !draft.supersedesId && balance !== null && balance > 0 && (
             <button
               type="button"
               className="secondary"

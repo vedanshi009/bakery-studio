@@ -11,7 +11,7 @@ import {
   monthKey,
   shiftMonth,
 } from "@/lib/calendar";
-import { addDays, formatPrice, orderTotal, type Order } from "@/lib/domain";
+import { addDays, displayStatus, formatPrice, isActive, orderTotal, type Order } from "@/lib/domain";
 import type { Task } from "@/lib/tasks";
 import { dateLabel, timeLabel } from "./order-card";
 
@@ -296,8 +296,8 @@ export default function CalendarView<TOrder extends Order>({
                       <strong>
                         {order.customer?.name ?? "Customer pending"}
                       </strong>
-                      <span className={`status status-${order.status}`}>
-                        {isCompleted ? "✓ completed" : order.status}
+                      <span className={`status status-${isActive(order.status) ? "confirmed" : order.status}`}>
+                        {isCompleted ? "✓ Done" : displayStatus(order.status)}
                       </span>
                     </div>
                     <p className="muted">

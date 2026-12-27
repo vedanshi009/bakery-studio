@@ -89,7 +89,7 @@ test("authenticated synthetic multi-cake workflow and draft recovery", async ({
   const customer = `Synthetic E2E ${stamp}`;
   const phone = `000${String(stamp).slice(-7)}`;
   await page.getByLabel("Name", { exact: true }).fill(customer);
-  await page.getByLabel("Phone", { exact: true }).fill(phone);
+  await page.getByLabel("Phone (optional)", { exact: true }).fill(phone);
   await page
     .getByLabel("Due date")
     .fill(new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10));
@@ -127,6 +127,7 @@ test("authenticated synthetic multi-cake workflow and draft recovery", async ({
     page.getByText("Price pending", { exact: true }).first(),
   ).toBeVisible();
   const orderUrl = page.url();
+  await page.getByRole("button", { name: "Edit order", exact: true }).click();
   await page.getByRole("button", { name: "Change", exact: true }).click();
   const customerSearch = page.getByLabel("Find an existing customer");
   await customerSearch.fill(`Missing synthetic ${stamp}`);
@@ -144,18 +145,17 @@ test("authenticated synthetic multi-cake workflow and draft recovery", async ({
   await page.getByLabel("Delivery charge (₹)").fill("125.50");
   await expect(page.locator(".total-line")).toContainText("₹1,575.75");
   await page.getByLabel("Cake 1, requirement 1 completed").check();
-  await page.getByLabel("Mark this cake prepared").first().check();
   await expect(page).toHaveURL(orderUrl);
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(
     page.getByText("Unsaved local draft", { exact: true }),
   ).not.toBeVisible();
   await page.reload();
+  await page.getByRole("button", { name: "Edit order", exact: true }).click();
   await expect(
     page.getByLabel("Cake 1, requirement 1 completed"),
   ).toBeChecked();
-  await expect(page.getByLabel("Mark this cake prepared").first()).toBeChecked();
-  await expect(page.getByLabel("Mark this cake prepared").nth(1)).not.toBeChecked();
+  await expect(page.getByLabel("Mark this cake prepared")).toHaveCount(0);
   await expect(page).toHaveURL(orderUrl);
   await expect(page.getByLabel("Agreed cake price (₹)").first()).toHaveValue(
     "800",
@@ -181,8 +181,7 @@ test("authenticated synthetic multi-cake workflow and draft recovery", async ({
   await expect(page).toHaveURL(orderUrl);
   // Close the synthetic test order to avoid leaving a pending reminder.
   page.on("dialog", (dialog) => dialog.accept());
-  await page.getByLabel("Overall fulfillment").selectOption("cancelled");
-  await page.getByRole("button", { name: "Save changes" }).click();
+  await page.getByRole("button", { name: "Cancel order", exact: true }).click();
   await expect(
     page.getByText("Order cancelled", { exact: true }),
   ).toBeVisible();
@@ -248,7 +247,7 @@ test("manual payment receipts, corrections and completed-order balances", async 
     await page.goto("/studio/orders/new");
     await page.getByRole("button", { name: "Add new customer" }).click();
     await page.getByLabel("Name", { exact: true }).fill(`Synthetic Payment E2E ${Date.now()}`);
-    await page.getByLabel("Phone", { exact: true }).fill("0000000000");
+    await page.getByLabel("Phone (optional)", { exact: true }).fill("0000000000");
     await page.getByLabel("Due date").fill(new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10));
     await page.getByRole("button", { name: "Delivery", exact: true }).click();
     await page.getByLabel("Flavour").fill("Chocolate");
@@ -262,6 +261,7 @@ test("manual payment receipts, corrections and completed-order balances", async 
     await expectation.click();
     await hostedExpect(payments.getByText("Payment expectation saved.")).toBeVisible();
     await hostedExpect(expectation).toBeChecked();
+    await payments.getByRole("button", { name: "+ Record payment", exact: true }).click();
     await payments.getByLabel("Payment amount (₹)").fill("300");
     await payments.getByLabel("Payment method (optional)").selectOption("cash");
     // The server commits a receipt, but the browser never receives its response.
@@ -289,16 +289,20 @@ test("manual payment receipts, corrections and completed-order balances", async 
     await hostedExpect(payments.getByText("Partially paid", { exact: true })).toBeVisible();
     await hostedExpect(payments.getByText("Pending payment confirmation")).not.toBeVisible();
     await hostedExpect.poll(pendingCount).toBe(0);
+    await payments.locator(".payment-history summary").click();
     await hostedExpect(payments.getByRole("listitem")).toHaveCount(1);
     await hostedExpect(payments.getByRole("listitem").filter({ hasText: "₹300" })).toContainText("Cash");
 
-    await page.getByLabel("Mark this cake prepared").check();
     page.on("dialog", (dialog) => dialog.accept());
-    await page.getByLabel("Overall fulfillment").selectOption("completed");
-    await page.getByRole("button", { name: "Save changes" }).click();
+    await page.getByRole("button", { name: /Mark done/i }).click();
     await hostedExpect(page.getByText("Order completed", { exact: true })).toBeVisible();
     await hostedExpect(payments.getByText("Delivered · balance unpaid", { exact: false })).toBeVisible();
 
+    await page.getByRole("button", { name: "Undo done", exact: true }).click();
+    await hostedExpect(page.getByRole("button", { name: /Mark done/i })).toBeVisible();
+    await page.getByRole("button", { name: /Mark done/i }).click();
+    await hostedExpect(page.getByText("Order completed", { exact: true })).toBeVisible();
+    await payments.getByRole("button", { name: "+ Record payment", exact: true }).click();
     await payments.getByRole("button", { name: "Use full balance (₹600)" }).click();
     await payments.getByLabel("Payment method (optional)").selectOption("upi");
     await payments.getByRole("button", { name: "Record payment" }).click();
@@ -329,6 +333,7 @@ test("manual payment receipts, corrections and completed-order balances", async 
     expect(retry.error?.code).toBeUndefined();
     expect(retry.data).toBe(winner.id);
     await page.reload();
+    await payments.locator(".payment-history summary").click();
     await hostedExpect(payments.getByRole("listitem")).toHaveCount(5);
     await hostedExpect(payments.getByText("Paid", { exact: true })).toBeVisible();
 

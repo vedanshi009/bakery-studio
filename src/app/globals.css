@@ -1363,3 +1363,13 @@ input[type="checkbox"] {
 .saved-checklist li { display:flex; gap:.6rem; overflow-wrap:anywhere; }
 .saved-checklist li > span:first-child { color:var(--green); }
 #saved-order-form[hidden] { display:none; }
+
+
+/* Fulfillment actions stay within easy reach, separate from payments and editing. */
+.order-lifecycle { margin-block: 0 1rem; gap: .55rem; }
+.order-lifecycle-actions { gap: .5rem; }
+@media (max-width: 480px) {
+  .order-lifecycle > .row { align-items: flex-start; }
+  .order-lifecycle-actions { width: 100%; }
+  .order-lifecycle-actions .primary { flex: 1; }
+}
