@@ -45,14 +45,20 @@ export default async function SettingsPage() {
               reminders.map((r) => (
                 <div className="reminder-row" key={r.id}>
                   <Link
-                    href={`/studio/orders/${r.order_id}`}
+                    href={
+                      r.kind === "daily_digest" || !r.order_id
+                        ? "/studio"
+                        : `/studio/orders/${r.order_id}`
+                    }
                     className="text-button"
                   >
-                    {r.kind === "urgent"
-                      ? "Urgent order"
-                      : r.kind === "preceding_evening"
-                        ? "Evening preparation"
-                        : "Order reminder"}{" "}
+                    {r.kind === "daily_digest"
+                      ? "Evening summary"
+                      : r.kind === "urgent"
+                        ? "Urgent order"
+                        : r.kind === "preceding_evening"
+                          ? "Evening preparation"
+                          : "Order reminder"}{" "}
                     ›
                   </Link>
                   <p>
