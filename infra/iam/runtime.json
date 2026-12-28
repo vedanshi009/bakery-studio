@@ -1,0 +1,21 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": [
+        "logs:CreateLogStream",
+        "logs:PutLogEvents"
+      ],
+      "Resource": "arn:aws:logs:ap-south-1:<ACCOUNT_ID>:log-group:/aws/lambda/cakewalk-reminder-worker:log-stream:*"
+    },
+    {
+      "Effect": "Allow",
+      "Action": "ssm:GetParameters",
+      "Resource": [
+        "arn:aws:ssm:ap-south-1:<ACCOUNT_ID>:parameter/cakewalk/reminders/supabase-service-role",
+        "arn:aws:ssm:ap-south-1:<ACCOUNT_ID>:parameter/cakewalk/reminders/vapid-private"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,52 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Parameters:
+  SupabaseUrl:
+    Type: String
+  VapidPublicKey:
+    Type: String
+  VapidSubject:
+    Type: String
+  ScheduleState:
+    Type: String
+    AllowedValues: [DISABLED, ENABLED]
+    Default: DISABLED
+  ReserveConcurrency:
+    Type: String
+    AllowedValues: ['true', 'false']
+    Default: 'false'
+Conditions:
+  ReserveOne: !Equals [!Ref ReserveConcurrency, 'true']
+Resources:
+  WorkerLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/cakewalk-reminder-worker
+      RetentionInDays: 7
+  Worker:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: cakewalk-reminder-worker
+      CodeUri: .aws-sam/worker/
+      Handler: index.handler
+      Role: !Sub arn:aws:iam::${AWS::AccountId}:role/cakewalk-reminder-runtime
+      Runtime: nodejs22.x
+      MemorySize: 256
+      Timeout: 30
+      ReservedConcurrentExecutions: !If [ReserveOne, 1, !Ref 'AWS::NoValue']
+      Environment:
+        Variables:
+          SUPABASE_URL: !Ref SupabaseUrl
+          NEXT_PUBLIC_VAPID_PUBLIC_KEY: !Ref VapidPublicKey
+          VAPID_SUBJECT: !Ref VapidSubject
+  Tick:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      Name: cakewalk-reminders
+      GroupName: default
+      State: !Ref ScheduleState
+      ScheduleExpression: rate(10 minutes)
+      FlexibleTimeWindow: {Mode: 'OFF'}
+      Target:
+        Arn: !GetAtt Worker.Arn
+        RoleArn: !Sub arn:aws:iam::${AWS::AccountId}:role/cakewalk-reminder-scheduler
