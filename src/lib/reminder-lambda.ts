@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { sendNotification } from "web-push";
 import { supportedEndpoint } from "./push";
+import { loadSecrets } from "./reminder-secrets";
 import {
   DEFAULT_URGENT_TTL_SECONDS,
   PUSH_TIMEOUT_MS,
@@ -181,14 +182,15 @@ export async function handler(
   context?: LambdaContext,
 ): Promise<WorkerRunSummary> {
   void event;
+  const { serviceRoleKey, privateKey } = await loadSecrets();
   const store = createSupabaseReminderStore(
     requiredEnv("SUPABASE_URL"),
-    requiredEnv("SUPABASE_SERVICE_ROLE_KEY"),
+    serviceRoleKey,
   );
   const sendPush = createWebPushSender({
     subject: requiredEnv("VAPID_SUBJECT"),
     publicKey: requiredEnv("NEXT_PUBLIC_VAPID_PUBLIC_KEY"),
-    privateKey: requiredEnv("VAPID_PRIVATE_KEY"),
+    privateKey,
   });
 
   return runReminderWorker({

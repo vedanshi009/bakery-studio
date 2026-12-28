@@ -6,6 +6,7 @@ export default defineConfig([
   ...nextVitals,
   ...nextTs,
   globalIgnores([
+    ".aws-sam/**",
     ".next/**",
     "next-env.d.ts",
     "playwright-report/**",
