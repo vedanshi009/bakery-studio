@@ -27,7 +27,7 @@ Cakewalk serves one baker with primarily one Android device. This worker deliver
 - **Atomic claiming & stale-claim recovery:** `claim_due_reminders` uses `FOR UPDATE OF r SKIP LOCKED`, assigns a fresh `claim_token`, and reclaims rows stuck in `claimed` longer than `p_stale_claim_seconds`. `complete_reminder_claim` ignores updates whose `claim_token` no longer matches.
 - **Eligibility & schedule revision checks:** On every claim (including retries), order reminders are checked against `orders.status in ('confirmed','preparing','ready')`, `orders.schedule_revision = reminders.schedule_revision`, and `orders.due_date >= today (IST)`. Ineligible or rescheduled rows are `invalidated`; past-due or past-`expires_at` rows are `expired`.
 - **No retry consumption without devices:** When no active push subscriptions exist (or every subscription returns HTTP 404/410), the reminder is deferred with `outcome = 'no_devices'`, leaving `attempts` unchanged.
-- **Bounded fixed-interval retries:** Transient send failures increment `attempts` and wait 5 minutes between attempts. On the 3rd failed attempt, the row transitions to `failed`.
+- **Bounded fixed-interval retries:** Transient send failures increment `attempts` and become eligible for retry after a minimum of 5 minutes. On the 3rd failed attempt, the row transitions to `failed`.
 - **Structured logs (no PII/secrets):** Logs are single-line JSON for CloudWatch Logs Insights containing reminder IDs, kinds, outcomes, attempt counts, and durations—never customer data, subscription endpoints, or encryption keys.
 
 ## Deferred Items & Trade-Offs
@@ -42,15 +42,95 @@ Cakewalk serves one baker with primarily one Android device. This worker deliver
 2. **Possible duplicate notifications after partial failures:** If `web-push` succeeds for a device and the Lambda times out, crashes, or fails before recording `accepted` (or succeeds on one of two devices before crashing), stale-claim recovery will reclaim and re-send the reminder.
 3. **`preceding_evening` rows:** Existing `save_order` / `change_order_status` RPCs still insert `preceding_evening` rows for compatibility with existing flows. The worker does not send them separately because the 6 PM IST `daily_digest` consolidates them; past-due rows are expired automatically.
 
-## Deployment Prerequisites (Not Executed)
+## Local preparation
 
-1. Follow the README reconciliation procedure before applying `202612270001_reminder_worker.sql` to any remote Supabase project. Review `supabase db push --remote --dry-run` first.
-2. Package `src/lib/reminder-lambda.ts` (and its local imports `reminder-worker.ts`, `push.ts`, plus runtime dependencies `@supabase/supabase-js`, `web-push`, `zod`) as a Node.js AWS Lambda function with handler `handler`.
-3. Configure Lambda environment variables securely:
-   - `SUPABASE_URL`
-   - `SUPABASE_SERVICE_ROLE_KEY` (dedicated server-side secret; never expose to the browser)
-   - `NEXT_PUBLIC_VAPID_PUBLIC_KEY`
-   - `VAPID_PRIVATE_KEY`
-   - `VAPID_SUBJECT`
-4. Attach a minimal IAM execution role allowing CloudWatch Logs writes, and create an EventBridge schedule invoking the Lambda periodically (e.g. every 5 minutes).
-5. Run end-to-end verification on the real Android device with synthetic data before relying on automated notifications.
+Use Node 22, npm, AWS CLI v2 and SAM CLI (tested with 1.176.0). From the repository root in PowerShell run
+
+```powershell
+npm ci
+npm run lint
+npm run typecheck
+npm test
+sam validate --lint --region ap-south-1
+npm run build:reminders
+Get-ChildItem .aws-sam/build/Worker
+node -e "if(typeof require('./.aws-sam/build/Worker/index.cjs').handler !== 'function') process.exit(1)"
+```
+
+The build uses esbuild to bundle only the adapter and its imports including the SSM client. Explicit CommonJS avoids ESM interop problems with web-push. SAM copies the prebuilt file, so its missing package.json message is expected. Check that only index.cjs is present. Always rebuild before deploying and use the built template.
+
+## Deployment status
+
+The cakewalk-reminders stack deployed successfully in Mumbai and the manual Lambda invocation succeeded. **Phone notification delivery is still unverified.** Keep the scheduler disabled until the subscribed phone receives a test notification. Continue with manual verification below.
+
+## AWS Console setup (once, administrator)
+
+1. Confirm the target account and select **Asia Pacific (Mumbai), ap-south-1**. The account concurrency quota is 10. Leave reserved concurrency off. The worker shares capacity and invocations may overlap. Verify the default EventBridge Scheduler group exists. Confirm the reminder RPCs and grants separately following [README reconciliation](../README.md#manual-migration-and-future-cli-reconciliation) before any remote migration.
+2. In **S3 → Create bucket**, create a dedicated general purpose bucket in Mumbai with Block Public Access enabled, ACLs disabled and SSE-S3 encryption. Reserve the prefix `cakewalk-reminders/` for SAM uploads.
+3. In **Systems Manager → Parameter Store → Create parameter**, securely provision two Standard SecureStrings using the default aws/ssm key. Use `/cakewalk/reminders/supabase-service-role` for the server credential and `/cakewalk/reminders/vapid-private` for the signing key matching the app's public key. Keep secrets out of commands, templates and logs. Warm workers cache the pair for five minutes. Failed refreshes stop before database work and retry on the next invocation.
+4. Open [infra/iam](../infra/iam) and substitute `<ACCOUNT_ID>` (12 digits) and `<ARTIFACT_BUCKET>` (bucket name only) in local copies. In **IAM → Roles → Create role → Custom trust policy**, use each trust file below. Skip managed permissions, create the exact role at the root path, then choose **Permissions → Add permissions → Create inline policy → JSON** and paste its permissions file. Save and repeat.
+
+| Role name | Trust | Inline permissions |
+| --- | --- | --- |
+| cakewalk-reminder-runtime | [Lambda](../infra/iam/runtime-trust.json) | [Log writes and two parameters](../infra/iam/runtime.json) |
+| cakewalk-reminder-scheduler | [Scheduler in this account and default group](../infra/iam/scheduler-trust.json) | [Invoke worker](../infra/iam/scheduler.json) |
+| cakewalk-reminder-cloudformation | [CloudFormation](../infra/iam/cloudformation-trust.json) | [Stack resources and scoped PassRole](../infra/iam/cloudformation.json) |
+
+5. In **IAM / User groups**, open the existing deployment group and confirm the developer IAM user belongs to it. Check the group permissions against [developer.json](../infra/iam/developer.json). Verify the user inherits or holds the AWS managed policy [SignInLocalDevelopmentAccess](https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-sign-in.html) for browser login.
+
+During deployment we manually granted the CloudFormation service role `cloudformation:CreateChangeSet` on the Mumbai SAM transform. [cloudformation.json](../infra/iam/cloudformation.json) now includes that grant. Keep it on both the group and service role when updating policies.
+
+The developer can upload artifacts, review and execute the named stack's change sets, invoke the worker, check schedule state and read worker logs. Only the CloudFormation role passes the two fixed execution roles, each to its own service. All roles are managed outside the stack. The service role needs regional log group discovery for CloudFormation. Developer access to publish code effectively grants access to worker data. Keep unrelated permissions off these roles. The service policy omits PutFunctionConcurrency, so enabling reservations later requires an administrator review and quota increase.
+
+## Sign in from PowerShell
+
+Use AWS CLI v2 with `aws login` support. Use the existing local profile name in place of `cakewalk-reminders` if different. Sign in through the browser with the deployment IAM user and verify the account before proceeding. Replace `<ACCOUNT_ID>` locally.
+
+```powershell
+$env:AWS_PROFILE = 'cakewalk-reminders'
+$env:AWS_DEFAULT_REGION = 'ap-south-1'
+aws login --profile $env:AWS_PROFILE
+$account = aws sts get-caller-identity --query Account --output text
+if ($LASTEXITCODE -ne 0 -or $account -ne '<ACCOUNT_ID>') { throw 'Check account and profile' }
+```
+
+## Future releases
+
+For a code or configuration update, rebuild locally, substitute the artifact bucket and run the following in the same session. Skip this section for phone verification on the deployed stack.
+
+```powershell
+$bucket = '<ARTIFACT_BUCKET>'
+$supabaseUrl = Read-Host 'Supabase project URL'
+$publicKey = Read-Host 'Existing public VAPID key'
+$subject = Read-Host 'VAPID subject including mailto: or https:'
+function Publish-Worker {
+  param([Parameter(Mandatory)][ValidateSet('DISABLED','ENABLED')][string]$State)
+  sam deploy --template-file .aws-sam/build/template.yaml --stack-name cakewalk-reminders --region ap-south-1 --s3-bucket $bucket --s3-prefix cakewalk-reminders --role-arn "arn:aws:iam::${account}:role/cakewalk-reminder-cloudformation" --confirm-changeset --parameter-overrides "SupabaseUrl=$supabaseUrl" "VapidPublicKey=$publicKey" "VapidSubject=$subject" "ScheduleState=$State" "ReserveConcurrency=false"
+}
+Publish-Worker DISABLED
+```
+
+Review the proposed function, log group and schedule at the SAM prompt, confirm and wait for stack completion.
+
+## Manual phone verification
+
+Run the schedule query first and verify DISABLED before invoking. Manual invocation processes real due work. Use an isolated synthetic dataset and subscribed Android device.
+
+```powershell
+aws scheduler get-schedule --region ap-south-1 --group-name default --name cakewalk-reminders --query '[State,ScheduleExpression]'
+aws lambda invoke --region ap-south-1 --function-name cakewalk-reminder-worker --payload '{}' --cli-binary-format raw-in-base64-out .aws-sam/result.json
+Get-Content .aws-sam/result.json
+aws logs tail /aws/lambda/cakewalk-reminder-worker --region ap-south-1 --since 15m
+```
+
+Check for FunctionError even on HTTP 200. Confirm the summary, database outcomes, generic notification and no duplicate on repeat. Only after confirming receipt on the phone, load the settings and function from Future releases, then run `Publish-Worker ENABLED`, confirm the change set, repeat the schedule query and observe two 10-minute ticks. Use the intended state explicitly on every update.
+
+## Timing and monitoring
+
+- The enabled schedule polls every 10 minutes. The 6 PM IST daily digest becomes eligible at 18:00 Asia/Kolkata and runs on the first successful eligible poll. The schedule phase can fall between clock boundaries. A transient failure retains the five-minute minimum retry delay (300 seconds). Normally the next poll retries about ten minutes later. Scheduler delivery and Lambda async retries operate independently.
+- Expect **144 scheduled invocations per day** and **4,320 per 30-day month** when continuously enabled. At 256 MB and 30 seconds each that is up to 32,400 GB-seconds before retries or manual runs. Budget for actual duration, requests, logs, artifacts, outbound traffic and Supabase usage.
+- Use the log command above for failed sends and no_devices outcomes. Logs expire after seven days. With monitoring access check CloudWatch Lambda Invocations, Errors, Throttles and Duration against 30 seconds, plus Scheduler TargetErrorCount and TargetErrorThrottledCount. Check shared account concurrency if throttled.
+
+## Rollback and cleanup
+
+Run `Publish-Worker DISABLED`, confirm and verify state. Check queued invocations and outstanding claims. Rebuild a known good compatible revision, deploy disabled and repeat verification. For removal, an administrator deletes cakewalk-reminders in the Mumbai CloudFormation console after reviewing log loss. Verify deletion, clear the dedicated artifact prefix and retire the external roles, group permissions, parameters and bucket only after checking other consumers. Preserve shared application keys and database records.
