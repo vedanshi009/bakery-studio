@@ -1,4 +1,36 @@
 import Link from "next/link";
+import "./today.css";
+
+export const metadata = { title: "Today · Cakewalk Studio" };
+
+
+const quotes = [
+  "Every celebration starts with a little flour.",
+  "There is beauty in the ordinary.",
+  "Trust the work of your own hands.",
+  "Give yourself time to rise.",
+  "Little things done with love matter.",
+  "A good day leaves room for rest.",
+  "Your hands make sweet memories.",
+  "Let curiosity lead the way.",
+  "There’s joy in the little details.",
+  "One layer at a time is enough.",
+  "You bring people together, slice by slice.",
+  "Let today unfold at its own pace.",
+  "Someone’s looking forward to your cake. 🎂",
+  "Make room for a little joy today.",
+  "Beautiful things take their own time.",
+  "Leave a little room for imagination.",
+  "What you create becomes part of someone’s story.",
+  "Begin where you are, with what you have.",
+  "A little buttercream can brighten a day.",
+  "Progress has its own rhythm.",
+  "Notice the good in the everyday.",
+  "There is no one quite like you.",
+  "There is something special about handmade.",
+  "Not everything needs to be perfect to be wonderful.",
+];
+
 import { listOrders } from "@/lib/orders";
 import { dueGroup, localDate, outstanding, sortOrders } from "@/lib/domain";
 import OrderCard, { dateLabel } from "@/components/order-card";
@@ -20,6 +52,7 @@ export default async function TodayPage() {
 ]);
 
 const now = new Date();
+  const dayInIndia = Math.floor((now.getTime() + 330 * 60_000) / 86_400_000);
 const todayTasks = tasks
   ? selectTodayTasks(tasks, localDate(now))
   : null;
@@ -33,6 +66,7 @@ const todayTasks = tasks
         <div>
           <p className="eyebrow">{dateLabel(localDate(now))}</p>
           <h1>Today</h1>
+          <p className="daily-note">{quotes[dayInIndia % quotes.length]}</p>
         </div>
         <Link className="primary action-link" href="/studio/orders/new">
           <span className="plus" aria-hidden="true">

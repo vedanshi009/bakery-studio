@@ -1,3 +1,4 @@
+import StudioBrand from "@/components/studio-brand";
 import Link from "next/link";
 import { requireOwner } from "@/lib/supabase";
 import Navigation from "@/components/navigation";
@@ -14,13 +15,9 @@ export default async function StudioLayout({
       <div className="studio-rail">
         <header className="studio-header">
           <Link href="/studio" className="brand">
-            <span className="brand-mark" aria-hidden="true">
-              ✳
-            </span>
-            <span>Cakewalk</span>
+            <StudioBrand />
           </Link>
           <div className="header-actions">
-            <span className="private-label">Owner workspace</span>
             <Link
               href="/studio/settings"
               className="secondary-settings-link"
@@ -35,6 +32,7 @@ export default async function StudioLayout({
       </div>
       <main className="studio-main" id="studio-content">
         {children}
+        <Link className="quick-capture" href="/studio/orders/new">Quick Capture</Link>
       </main>
     </div>
   );

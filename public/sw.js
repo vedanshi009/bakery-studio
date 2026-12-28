@@ -7,7 +7,7 @@ self.addEventListener("push", (event) => {
     /* Generic notification if payload is malformed. */
   }
   event.waitUntil(
-    self.registration.showNotification(payload.title || "Cakewalk", {
+    self.registration.showNotification(payload.title || "Cakewalk Studio", {
       body: payload.body || "Open your studio to review your orders.",
       icon: "/icon-192.png",
       tag: payload.tag || "bakery-studio",

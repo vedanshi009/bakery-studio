@@ -1,3 +1,4 @@
+import StudioBrand from "@/components/studio-brand";
 import { redirect } from "next/navigation";
 import { ownerSession, configured } from "@/lib/supabase";
 import LoginForm from "./login-form";
@@ -9,10 +10,9 @@ export default async function LoginPage() {
   return (
     <main className="login-page">
       <section className="login-card">
-        <div className="brand-mark" aria-hidden="true">
-          ✳
+        <div className="brand">
+          <StudioBrand />
         </div>
-        <p className="eyebrow">Cakewalk</p>
         <h1>Welcome back</h1>
         <p className="muted">
           All your cakes, dates and little details, together.

@@ -1,0 +1,59 @@
+.studio-shell:has(.today-heading) {
+  & .today-heading {
+    grid-template-columns: 1fr;
+    gap: 1rem;
+    margin-bottom: 1.15rem;
+  }
+
+  & .overview {
+    border: solid var(--line);
+    border-width: 1px 0;
+    border-radius: 0;
+    background: transparent;
+    padding: .9rem 0;
+    gap: 0;
+  }
+
+  & .overview > div {
+    padding: 0 .25rem;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    align-items: center;
+    text-align: center;
+  }
+
+  & .overview > div + div {
+    border-left: 1px solid var(--line);
+  }
+
+  & .overview strong {
+    font: 600 1.45rem/1.2 "Inter Variable", sans-serif;
+    color: var(--green);
+  }
+}
+
+.daily-note {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  margin: .45rem 0 0;
+  color: var(--accent-dark);
+  font: 1.25rem/1.3 "Marck Script", cursive;
+  overflow-wrap: normal;
+  text-wrap: balance;
+}
+
+.daily-note::before {
+  content: "";
+  flex: none;
+  width: 24px;
+  height: 24px;
+  background: url("/cakewalk-buta.png") center / contain no-repeat;
+}
+
+@media (min-width: 720px) {
+  .today-heading .action-link {
+    justify-self: start;
+  }
+}

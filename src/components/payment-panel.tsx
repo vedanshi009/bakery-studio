@@ -197,9 +197,9 @@ export default function PaymentPanel({
           {!cancelled && summary.total_paise !== null && summary.total_paise > 0 && (() => {
             const percent = Math.max(0, Math.min(100, Math.round(summary.paid_paise / summary.total_paise * 100)));
             return <svg className="payment-ring" viewBox="0 0 64 64" role="img" aria-label={`${percent}% paid`}>
-              <circle cx="32" cy="32" r="26" fill="none" stroke="#dfc7c1" strokeWidth="5" />
-              <circle cx="32" cy="32" r="26" fill="none" stroke="#397d70" strokeWidth="5" pathLength="100" strokeDasharray={`${percent} 100`} strokeLinecap="round" transform="rotate(-90 32 32)" />
-              <text x="32" y="36" textAnchor="middle" fontSize="13" fill="#397d70">{percent}%</text>
+              <circle cx="32" cy="32" r="26" fill="none" stroke="var(--line)" strokeWidth="5" />
+              <circle cx="32" cy="32" r="26" fill="none" stroke="var(--green)" strokeWidth="5" pathLength="100" strokeDasharray={`${percent} 100`} strokeLinecap="round" transform="rotate(-90 32 32)" />
+              <text x="32" y="36" textAnchor="middle" fontSize="13" fill="var(--green)">{percent}%</text>
             </svg>;
           })()}
         </div>
