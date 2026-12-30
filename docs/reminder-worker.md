@@ -1,6 +1,6 @@
 # Reminder Worker (Simplified MVP)
 
-Cakewalk serves one baker with primarily one Android device. This worker delivers the **6 PM IST daily digest** (active orders and Today-relevant tasks) and **per-order urgent reminders** using the existing `public.reminders`, `public.push_subscriptions`, and `web-push` infrastructure.
+Cakewalk Studio serves one baker with primarily one Android device. With scheduling enabled, the worker sends the **6 PM IST daily digest** (active orders and Today-relevant tasks) and **per-order urgent reminders** using the existing `public.reminders`, `public.push_subscriptions`, and `web-push` infrastructure.
 
 ## Components
 
@@ -22,7 +22,7 @@ Cakewalk serves one baker with primarily one Android device. This worker deliver
 
 ## Behavior & Invariants
 
-- **Lock-screen privacy:** `urgent` payloads are generic ("An order needs attention soon. Open Cakewalk to review."). `daily_digest` payloads contain integer counts only (no customer names, phone numbers, addresses, inscriptions, prices, or task titles). Empty digests are expired without sending.
+- **Lock-screen privacy:** `urgent` payloads are generic (a prompt to open the app). `daily_digest` payloads contain integer counts only (no customer names, phone numbers, addresses, inscriptions, prices, or task titles). Empty digests are expired without sending.
 - **Today task relevance:** `get_daily_digest_counts` matches `selectTodayTasks` in [src/lib/tasks.ts](../src/lib/tasks.ts) (`completed_at is null` and either `is_important` or `due_date <= today + 3 days` in `Asia/Kolkata`).
 - **Atomic claiming & stale-claim recovery:** `claim_due_reminders` uses `FOR UPDATE OF r SKIP LOCKED`, assigns a fresh `claim_token`, and reclaims rows stuck in `claimed` longer than `p_stale_claim_seconds`. `complete_reminder_claim` ignores updates whose `claim_token` no longer matches.
 - **Eligibility & schedule revision checks:** On every claim (including retries), order reminders are checked against `orders.status in ('confirmed','preparing','ready')`, `orders.schedule_revision = reminders.schedule_revision`, and `orders.due_date >= today (IST)`. Ineligible or rescheduled rows are `invalidated`; past-due or past-`expires_at` rows are `expired`.
@@ -65,7 +65,7 @@ Day 11 verification (2026-12-30, ap-south-1): The cakewalk-reminders update reac
 
 ## AWS Console setup (once, administrator)
 
-1. Confirm the target account and select **Asia Pacific (Mumbai), ap-south-1**. The account concurrency quota is 10. Leave reserved concurrency off. The worker shares capacity and invocations may overlap. Verify the default EventBridge Scheduler group exists. Confirm the reminder RPCs and grants separately following [README reconciliation](../README.md#manual-migration-and-future-cli-reconciliation) before any remote migration.
+1. Confirm the target account and select **Asia Pacific (Mumbai), ap-south-1**. Check the account concurrency quota before rollout. Leave reserved concurrency off. The worker shares capacity and invocations may overlap. Verify the default EventBridge Scheduler group exists. Confirm the reminder RPCs and grants separately following [migration reconciliation](operations.md#manual-migration-and-future-cli-reconciliation) before any remote migration.
 2. In **S3 → Create bucket**, create a dedicated general purpose bucket in Mumbai with Block Public Access enabled, ACLs disabled and SSE-S3 encryption. Reserve the prefix `cakewalk-reminders/` for SAM uploads.
 3. In **Systems Manager → Parameter Store → Create parameter**, securely provision two Standard SecureStrings using the default aws/ssm key. Use `/cakewalk/reminders/supabase-service-role` for the server credential and `/cakewalk/reminders/vapid-private` for the signing key matching the app's public key. Keep secrets out of commands, templates and logs. Warm workers cache the pair for five minutes. Failed refreshes stop before database work and retry on the next invocation.
 4. Open [infra/iam](../infra/iam) and substitute `<ACCOUNT_ID>` (12 digits) and `<ARTIFACT_BUCKET>` (bucket name only) in local copies. In **IAM → Roles → Create role → Custom trust policy**, use each trust file below. Skip managed permissions, create the exact role at the root path, then choose **Permissions → Add permissions → Create inline policy → JSON** and paste its permissions file. Save and repeat.
@@ -111,6 +111,33 @@ Publish-Worker DISABLED
 ```
 
 Review the proposed function, log group and schedule at the SAM prompt, confirm and wait for stack completion.
+
+## Web Push setup
+
+Generate VAPID keys locally:
+
+```powershell
+npm run push:keys
+```
+
+Copy the output values into `.env.local` as `NEXT_PUBLIC_VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`; set `VAPID_SUBJECT` to a valid owner-approved contact URI. Restart the app. Preserve the same key pair across deployments to keep subscriptions valid. The test payload has no customer data. Permissions and accepted sends are visible in Settings. Only the opted-in owner's subscribed devices can be targeted by the test API.
+
+The Android phone must access the app on HTTPS (localhost is suitable only for local browser tests). Deploy the synthetic workspace to an approved HTTPS environment and configure its environment variables. Never expose real orders while testing.
+
+1. On the Android phone, sign in through Chrome. Open Settings and enable notifications. Grant the browser permission and register the subscription. Optionally install the PWA from the Chrome menu.
+2. Close the app and lock the screen. Sign in on a second device on the same HTTPS instance; open Settings, refresh the page and find the registered phone.
+3. Tap **Send test to device** on the second device. Record provider acceptance or failure, whether the phone actually displayed the notification, timing, and whether the owner noticed it. Repeat under normal battery settings, temporarily disconnected internet and changed notification permissions.
+4. Tap the test notification and verify that Today opens (sign-in is required if the session expired). The service worker does not cache private data.
+
+### Device test record (pending)
+
+| Scenario | Provider response | Observed phone display | Owner noticed | Notes |
+|---|---|---|---|---|
+| Locked screen, app closed | Pending | Pending | Pending | Actual owner device required |
+| Connectivity interruption | Pending | Pending | Pending | Actual owner device required |
+| Permission blocked or revoked | Pending | Pending | Pending | Actual owner device required |
+
+Successful provider acceptance is recorded as acceptance only. The device test is a mandatory gate before relying on notifications. For expired browser subscriptions, use Disable then Enable to register again. If Android rejects permission, enable notifications through browser/OS settings and retry. See [manual phone verification](#manual-phone-verification) for the worker test.
 
 ## Manual phone verification
 

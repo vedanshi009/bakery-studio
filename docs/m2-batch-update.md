@@ -1,21 +1,8 @@
 # M2: editable multi-item voice capture
 
-## Install
+Follow the [setup guide](operations.md#local-setup) and use the [current voice provider](voice-capture.md).
 
-This ZIP is an overlay for the exact uploaded cakewalk-latest snapshot, not a
-full repository. Back up your untracked work and stop the development server.
-From the bakery-studio folder, in PowerShell:
-
-```powershell
-Expand-Archive -Path "$HOME\Downloads\cakewalk-m2-batch-update.zip" -DestinationPath . -Force
-npm run dev
-```
-
-No new SQL migration, dependency, key, or environment setting is needed for this
-update. The earlier optional-phone migration must already be applied if saving
-a customer without a phone number. Do not overwrite later local edits blindly.
-
-## Test after installation
+## Manual review cases
 
 On New order, record and review the following synthetic notes:
 - "Riya ke liye kal do cakes banane hain, ek half kg chocolate truffle 800
@@ -63,15 +50,8 @@ draft remains mounted during review. Discarding one item doesn't discard others.
 - Existing 60-second recording and 2 MiB validation cap remain unchanged.
   Durable server rate limiting, real-audio evaluation on Android with typical
   kitchen noise, and provider privacy review remain before wider deployment.
-  Audio is sent to Gemini; no audio is retained by Cakewalk.
+  Audio is sent to Gemini; no audio is retained by Cakewalk Studio.
 
 ## Verification
 
-The selected unit/regression suite passed 71 tests (3 live suites skipped);
-typecheck, changed-file ESLint and production build passed. The five regression
-fixtures use mocked model responses and verify contracts/mapping, not model
-accuracy. An isolated Chromium test at 390px using simulated MediaRecorder and
-synthetic server actions exercised retry, editable fields, separate saves,
-manual-draft retention and cancel. Temporary fixtures/stubs are not included.
-Actual provider, authenticated Supabase saves and Android microphone were not
-called/tested here. No API credits used, no commit or push.
+Use the [test guide](operations.md#tests). Mocked responses verify proposal handling. Use synthetic recordings to assess live extraction.

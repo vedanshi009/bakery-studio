@@ -6,4 +6,4 @@
 - Extraction prompts request English fields, verbatim excerpts, no redundant eggless requirements and warnings for spoken advances. These are prompt changes, not guaranteed output or structured payment suggestions. No automatic payment writes.
 - Design first pass uses the PDF raspberry/teal accents. Full approved typography, dark mode, customer profile route, view/edit separation and structured payment suggestions are not implemented.
 
-Verification: TypeScript parser syntax check only. Dependency installation was unavailable in the offline cache, so run lint, typecheck, unit tests and mobile browser checks locally. No live API or database calls performed.
+For current verification results, see the [README](../README.md#quality--verification).

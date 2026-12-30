@@ -1,5 +1,7 @@
 # Voice Capture Provider Decision
 
+See [microphone and optional phone checks](m2-voice-preview-update.md) and [multi-item review examples](m2-batch-update.md).
+
 ## MVP Decision
 
 Use **Gemini direct audio (`gemini-3.1-flash-lite`)** via `src/lib/gemini-audio-provider.ts` and `src/app/voice-actions.ts` for the MVP.
