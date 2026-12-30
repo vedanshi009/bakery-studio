@@ -61,7 +61,7 @@ The build uses esbuild to bundle only the adapter and its imports including the 
 
 ## Deployment status
 
-The cakewalk-reminders stack deployed successfully in Mumbai and the manual Lambda invocation succeeded. **Phone notification delivery is still unverified.** Keep the scheduler disabled until the subscribed phone receives a test notification. Continue with manual verification below.
+Day 11 verification (2026-12-30, ap-south-1): The cakewalk-reminders update reached UPDATE_COMPLETE. The reviewed change set modified only Worker (runtime and code) and Tick (target), with no replacements, deletions or IAM changes. EventBridge Scheduler reported DISABLED after deployment. CloudWatch INIT_START confirmed nodejs:24.mainline.v154 and the invocation logged its summary and REPORT. The manual invocation returned HTTP 200 with zero claims, accepted sends, retries or failures. **Phone notification delivery is still unverified.** Keep the scheduler disabled until the subscribed phone receives a test notification.
 
 ## AWS Console setup (once, administrator)
 
