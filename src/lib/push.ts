@@ -1,6 +1,8 @@
 import { z } from "zod";
 
-// Android Chrome and Firefox endpoints for the device feasibility prototype.
+// Apple documents https://*.push.apple.com for Web Push.
+const applePushHost = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+push\.apple\.com$/;
+
 // Restrict known HTTPS services to avoid sending server requests to arbitrary URLs.
 export function supportedEndpoint(endpoint: string) {
   try {
@@ -10,11 +12,11 @@ export function supportedEndpoint(endpoint: string) {
       !url.username &&
       !url.password &&
       !url.port &&
-      [
+      (applePushHost.test(url.hostname) || [
         "fcm.googleapis.com",
         "updates.push.services.mozilla.com",
         "push.services.mozilla.com",
-      ].includes(url.hostname)
+      ].includes(url.hostname))
     );
   } catch {
     return false;

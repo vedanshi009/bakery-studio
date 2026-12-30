@@ -30,7 +30,7 @@ Resources:
       CodeUri: .aws-sam/worker/
       Handler: index.handler
       Role: !Sub arn:aws:iam::${AWS::AccountId}:role/cakewalk-reminder-runtime
-      Runtime: nodejs22.x
+      Runtime: nodejs24.x
       MemorySize: 256
       Timeout: 30
       ReservedConcurrentExecutions: !If [ReserveOne, 1, !Ref 'AWS::NoValue']

@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build:reminders": "esbuild src/lib/reminder-lambda.ts --bundle --platform=node --target=node22 --format=cjs --outfile=.aws-sam/worker/index.cjs && sam build --region ap-south-1",
+    "build:reminders": "esbuild src/lib/reminder-lambda.ts --bundle --platform=node --target=node24 --format=cjs --outfile=.aws-sam/worker/index.cjs && sam build --region ap-south-1",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",

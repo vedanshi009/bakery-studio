@@ -134,7 +134,29 @@ describe("bakery order rules", () => {
     });
     expect(primaryReminder("2026-12-20", late).kind).toBe("urgent");
   });
-  it("restricts push requests to supported secure Android services", () => {
+  it.each([
+    "https://web.push.apple.com/Qexample",
+    "https://web-1.push.apple.com/Qexample",
+    "https://updates.push.services.mozilla.com/wpush/example",
+    "https://push.services.mozilla.com/wpush/example",
+  ])("accepts supported push endpoint %s", (endpoint) => {
+    expect(supportedEndpoint(endpoint)).toBe(true);
+  });
+
+  it.each([
+    "https://web.push.apple.com.evil.invalid/",
+    "https://web.evilpush.apple.com/",
+    "https://push.apple.com/",
+    "https://web.push.apple.com@127.0.0.1/",
+    "https://user@web.push.apple.com/",
+    "https://web.push.apple.com:8080/",
+    "http://web.push.apple.com/",
+    "ftp://web.push.apple.com/",
+  ])("rejects unsafe push endpoint %s", (endpoint) => {
+    expect(supportedEndpoint(endpoint)).toBe(false);
+  });
+
+  it("restricts push requests to supported secure services", () => {
     expect(
       supportedEndpoint("https://fcm.googleapis.com/fcm/send/example"),
     ).toBe(true);

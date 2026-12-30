@@ -4,7 +4,7 @@ Mobile-first private order workspace for a single home baker. Cakewalk uses bott
 
 ## Current phase
 
-M1 includes sign-in, private Today/order list, reusable customer search, create/edit/confirm, multi-cake orders, preparation requirements and per-cake prepared checkboxes, pending prices, pickup/delivery with editable ₹100 default, completion/cancellation, local draft recovery and separate order-level reminder records. Settings contains a Web Push proof of concept including remote test sending to a subscribed phone. The scheduled delivery worker, real-device receipt verification, private reference upload UI, rate editor, storefront and production voice integration remain future work.
+M1 includes sign-in, private Today/order list, reusable customer search, create/edit/confirm, multi-cake orders, preparation requirements and per-cake prepared checkboxes, pending prices, pickup/delivery with editable ₹100 default, completion/cancellation, local draft recovery and separate order-level reminder records. Settings contains a Web Push proof of concept including remote test sending to a subscribed phone. Voice capture uses Gemini on the server. Set GEMINI_API_KEY for voice extraction and omit GEMINI_MODEL to use the default model. The [reminder worker](docs/reminder-worker.md) defaults to a disabled schedule. Real-device receipt verification, private reference upload UI, rate editor and storefront remain future work.
 
 ### Manual payment tracking
 
@@ -166,7 +166,7 @@ The Android phone must access the app on HTTPS (localhost is suitable only for l
 1. On the Android phone, sign in through Chrome. Open Settings and enable notifications. Grant the browser permission and register the subscription. Optionally install the PWA from the Chrome menu.
 2. Close the app and lock the screen. Sign in on a second device on the same HTTPS instance; open Settings, refresh the page and find the registered phone.
 3. Tap **Send test to device** on the second device. Record provider acceptance or failure, whether the phone actually displayed the notification, timing, and whether the owner noticed it. Repeat under normal battery settings, temporarily disconnected internet and changed notification permissions.
-4. Tap the test notification and verify that Today opens (sign-in is required if the session expired). The service worker does not cache private data. M2 adds automatic dispatch and retry/acknowledgement; current scheduled records are pending until that worker is implemented.
+4. Tap the test notification and verify that Today opens (sign-in is required if the session expired). The service worker does not cache private data. Scheduled dispatch and retries require the reminder worker with its schedule enabled.
 
 ### Device test record (pending)
 

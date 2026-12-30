@@ -44,7 +44,7 @@ Cakewalk serves one baker with primarily one Android device. This worker deliver
 
 ## Local preparation
 
-Use Node 22, npm, AWS CLI v2 and SAM CLI (tested with 1.176.0). From the repository root in PowerShell run
+Use Node 24, npm, AWS CLI v2 and SAM CLI (tested with 1.176.0). From the repository root in PowerShell run
 
 ```powershell
 npm ci
