@@ -1,6 +1,6 @@
 # Home Bakery Studio — Product Requirements Document
 
-Version 0.3 · December 20, 2026 · Conditionally approved scope for M0/M1; draft prices pending approval
+Version 0.3 · Conditionally approved scope for M0/M1; draft prices pending approval
 Intended audience: bakery owner, product designer and Codex-assisted developer.
 Working title only; use the bakery's real brand once confirmed.
 
