@@ -1,6 +1,8 @@
+> **Superseded: Cakewalk Studio.** This is the original milestone plan. Its estimates, gates and proposed architecture are historical. See the [current requirements](../../Bakery_PRD.md) and [architecture](../ARCHITECTURE.md).
+
 # Bakery Studio implementation plan
 
-Approved scope, December 20, 2026. See [Bakery_PRD.md](Bakery_PRD.md) v0.3 for product requirements. This plan supersedes the initial single-cake model and milestone ordering.
+Approved scope, December 20, 2026. See [Bakery_PRD.md](../../Bakery_PRD.md) v0.3 for product requirements. This plan supersedes the initial single-cake model and milestone ordering.
 
 ## Architecture and relationships
 
