@@ -133,6 +133,7 @@ vi.mock("next/navigation", () => ({
 vi.mock("next/link", async () => {
   const { createElement } = await import("react");
   return {
+    useLinkStatus: () => ({ pending: false }),
     default: (props: React.ComponentProps<"a">) => createElement("a", props),
   };
 });

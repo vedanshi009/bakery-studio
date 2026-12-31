@@ -8,13 +8,15 @@ import Link from "next/link";
 
 export default async function SettingsPage() {
   const { user, client } = await requireOwner();
-  const reminders = await listReminders();
-  const { data: devices, error } = await client
-    .from("push_subscriptions")
-    .select("endpoint,created_at,last_accepted_at,last_error")
-    .eq("user_id", user.id)
-    .eq("active", true)
-    .order("created_at");
+  const [reminders, { data: devices, error }] = await Promise.all([
+    listReminders(),
+    client
+      .from("push_subscriptions")
+      .select("endpoint,created_at,last_accepted_at,last_error")
+      .eq("user_id", user.id)
+      .eq("active", true)
+      .order("created_at"),
+  ]);
   if (error) throw new Error("Unable to load registered devices.");
   return (
     <>

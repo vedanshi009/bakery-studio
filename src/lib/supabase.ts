@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -34,7 +35,8 @@ export async function serverClient() {
   );
 }
 
-export async function ownerSession() {
+// Share verification and the cookie-bound client only within this React render.
+export const ownerSession = cache(async function ownerSession() {
   if (!configured()) return null;
   const client = await serverClient();
   const {
@@ -49,7 +51,7 @@ export async function ownerSession() {
     .maybeSingle();
   if (accountError || !account) return null;
   return { client, user };
-}
+});
 
 export async function requireOwner() {
   const session = await ownerSession();

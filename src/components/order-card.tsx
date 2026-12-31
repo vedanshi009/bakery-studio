@@ -36,6 +36,7 @@ export default function OrderCard({
   );
   return (
     <Link
+      prefetch={false}
       href={`/studio/orders/${order.id}`}
       className={`order-card ${urgent ? "urgent-card" : ""}`}
     >

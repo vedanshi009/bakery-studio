@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import "./today.css";
 
 export const metadata = { title: "Today · Cakewalk Studio" };
@@ -46,19 +47,18 @@ const groups = [
   { key: "inquiries", label: "Unread inquiries" },
 ] as const;
 export default async function TodayPage() {
-  const [orders, tasks] = await Promise.all([
-  listOrders(true),
-  getTasks().catch(() => null),
-]);
-
-const now = new Date();
+  const tasks = getTasks({ incompleteOnly: true }).catch(() => null);
+  const orders = await listOrders(true);
+  const now = new Date();
   const dayInIndia = Math.floor((now.getTime() + 330 * 60_000) / 86_400_000);
-const todayTasks = tasks
-  ? selectTodayTasks(tasks, localDate(now))
-  : null;
-  const active = orders.filter((o) =>
-    ["overdue", "today", "tomorrow", "upcoming"].includes(dueGroup(o, now)),
-  );
+  const byGroup = new Map(groups.map(({ key }) => [key, [] as typeof orders]));
+  let requirementsLeft = 0;
+  for (const order of orders) {
+    const key = dueGroup(order, now);
+    if (key === "other") continue;
+    byGroup.get(key)!.push(order);
+    if (key !== "inquiries") requirementsLeft += outstanding(order);
+  }
   return (
     <>
       <TodayRefresh />
@@ -78,17 +78,17 @@ const todayTasks = tasks
       <div className="overview">
         <div>
           <strong>
-            {active.filter((o) => dueGroup(o, now) === "today").length}
+            {byGroup.get("today")!.length}
           </strong>
           <span>Due today</span>
         </div>
         <div>
-          <strong>{active.reduce((n, o) => n + outstanding(o), 0)}</strong>
+          <strong>{requirementsLeft}</strong>
           <span>Requirements left</span>
         </div>
         <div>
           <strong>
-            {orders.filter((o) => dueGroup(o, now) === "inquiries").length}
+            {byGroup.get("inquiries")!.length}
           </strong>
           <span>New inquiries</span>
         </div>
@@ -100,9 +100,7 @@ const todayTasks = tasks
             key={index === 0 ? "urgent" : "upcoming"}
           >
             {column.map((group) => {
-              const groupOrders = orders.filter(
-                (o) => dueGroup(o, now) === group.key,
-              );
+              const groupOrders = byGroup.get(group.key)!;
               const matching =
                 group.key === "today"
                   ? [
@@ -151,7 +149,25 @@ const todayTasks = tasks
     <Link href="/studio/tasks">Manage tasks</Link>
   </div>
 
-  {todayTasks === null ? (
+  <Suspense fallback={<div className="studio-progress" role="status" aria-label="Loading tasks" />}>
+    <TodayTasks result={tasks} today={localDate(now)} />
+  </Suspense>
+</section>
+      </div>
+    </>
+  );
+}
+
+async function TodayTasks({
+  result,
+  today,
+}: {
+  result: Promise<Awaited<ReturnType<typeof getTasks>> | null>;
+  today: string;
+}) {
+  const tasks = await result;
+  const todayTasks = tasks ? selectTodayTasks(tasks, today) : null;
+  return todayTasks === null ? (
     <p role="alert">Could not load tasks. Please try again.</p>
   ) : todayTasks.length === 0 ? (
     <p className="empty">No upcoming tasks.</p>
@@ -169,10 +185,5 @@ const todayTasks = tasks
         </div>
       ))}
     </div>
-  )}
-</section>
-
-      </div>
-    </>
   );
 }

@@ -1413,7 +1413,19 @@ h1, h2 {
   color: var(--green);
   font-weight: 600;
 }
-.studio-main:has(.voice-capture) > .quick-capture { display: none; }
+.studio-progress {
+  height: 3px;
+  background: var(--green);
+  border-radius: 3px;
+  animation: studio-progress 1s ease-in-out infinite alternate;
+}
+@keyframes studio-progress {
+  from { opacity: .25; }
+  to { opacity: .85; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .studio-progress { animation: none; }
+}
 @media (max-width: 999px) {
   html { scroll-padding-bottom: var(--nav-clearance); }
   html:has(.save-footer) { scroll-padding-bottom: calc(var(--nav-clearance) + 8rem); }

@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 
 const links = [
@@ -9,6 +9,21 @@ const links = [
   { href: "/studio/tasks", label: "Tasks", icon: "☑" },
   { href: "/studio/payments", label: "Payments", icon: "₹" },
 ];
+function LinkLabel({ children }: { children: string }) {
+  const { pending } = useLinkStatus();
+  return <span aria-live="polite">{pending ? children + "…" : children}</span>;
+}
+
+export function QuickCapture() {
+  const path = usePathname();
+  if (path === "/studio/orders/new") return null;
+  return (
+    <Link className="quick-capture" href="/studio/orders/new">
+      <LinkLabel>Quick Capture</LinkLabel>
+    </Link>
+  );
+}
+
 export default function Navigation() {
   const path = usePathname();
   return (
@@ -28,7 +43,7 @@ export default function Navigation() {
             <span aria-hidden="true" className="nav-icon">
               {link.icon}
             </span>
-            <span>{link.label}</span>
+            <LinkLabel>{link.label}</LinkLabel>
           </Link>
         );
       })}
