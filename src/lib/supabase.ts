@@ -39,17 +39,15 @@ export async function serverClient() {
 export const ownerSession = cache(async function ownerSession() {
   if (!configured()) return null;
   const client = await serverClient();
-  const {
-    data: { user },
-    error,
-  } = await client.auth.getUser();
-  if (error || !user) return null;
-  const { data: account, error: accountError } = await client
-    .from("owner_account")
-    .select("user_id")
-    .eq("user_id", user.id)
-    .maybeSingle();
-  if (accountError || !account) return null;
+  // RLS restricts the singleton owner row. Verify its identity against Auth
+  // before allowing any page or action to use the client.
+  const [auth, account] = await Promise.all([
+    client.auth.getUser(),
+    client.from("owner_account").select("user_id").maybeSingle(),
+  ]);
+  const user = auth.data.user;
+  if (auth.error || !user || account.error || account.data?.user_id !== user.id)
+    return null;
   return { client, user };
 });
 
