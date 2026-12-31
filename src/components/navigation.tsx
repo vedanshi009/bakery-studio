@@ -38,8 +38,8 @@ const links = [
   { href: "/studio/orders", label: "Orders", icon: <BirthdayCake /> },
   { href: "/studio/calendar", label: "Calendar", icon: "◫" },
   { href: "/studio/tasks", label: "Tasks", icon: <ListTodo /> },
-  { href: "/studio/payments", label: "Payments", icon: "₹" },
 ];
+const navigationLinks = [...links, { href: "/studio/payments", label: "Payments", icon: "₹" }];
 function LinkLabel({ children }: { children: string }) {
   const { pending } = useLinkStatus();
   return <span aria-live="polite">{pending ? children + "…" : children}</span>;
@@ -55,11 +55,25 @@ export function QuickCapture() {
   );
 }
 
+export function isStudioTab(path: string) {
+  return links.some(link => link.href === path);
+}
+
+// The four list routes mount the same screen switcher. Keep Next routing
+// for detail pages, modified clicks and navigation outside that group.
+export function navigateTab(event: { preventDefault(): void }, href: string) {
+  if (!isStudioTab(location.pathname) || !isStudioTab(href)) return;
+  event.preventDefault();
+  if (location.pathname + location.search === href) return;
+  window.history.pushState(null, "", href);
+  window.scrollTo(0, 0);
+}
+
 export default function Navigation() {
   const path = usePathname();
   return (
     <nav className="navigation" aria-label="Studio navigation">
-      {links.map((link) => {
+      {navigationLinks.map((link) => {
         const active =
           link.href === "/studio"
             ? path === link.href
@@ -70,6 +84,8 @@ export default function Navigation() {
             aria-current={active ? "page" : undefined}
             key={link.href}
             href={link.href}
+            prefetch={isStudioTab(link.href) ? false : undefined}
+            onNavigate={(event) => navigateTab(event, link.href)}
           >
             <span aria-hidden="true" className="nav-icon">
               {link.icon}

@@ -25,6 +25,7 @@ export default function SignOut({ ownerId }: { ownerId: string }) {
         } catch {
           /* Browser storage may be unavailable. */
         }
+        window.dispatchEvent(new Event("studio-logout"));
       }}
     >
       <button className="secondary" type="submit">

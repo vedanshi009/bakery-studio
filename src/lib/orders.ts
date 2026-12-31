@@ -69,25 +69,17 @@ function fromDatabase(row: JoinedOrder): OrderView {
   };
 }
 
-export async function listOrders(activeOnly = false) {
-  const { client } = await requireOwner();
+export async function listOrders({ client }: Awaited<ReturnType<typeof requireOwner>>) {
   const orders: OrderView[] = [];
   const pageSize = 200;
   for (let offset = 0; ; offset += pageSize) {
-    let query = client
+    const query = client
       .from("orders")
       .select(orderSelection)
       .eq("reminders.kind", "urgent")
       .neq("reminders.state", "invalidated")
       .order("id")
       .range(offset, offset + pageSize - 1);
-    if (activeOnly)
-      query = query.in("status", [
-        "confirmed",
-        "preparing",
-        "ready",
-        "inquiry",
-      ]);
     const { data, error } = await query;
     if (error) throw new Error("Could not load orders. Please try again.");
     orders.push(...(data as unknown as JoinedOrder[]).map(fromDatabase));

@@ -1,7 +1,5 @@
-
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { ownerSession } from "@/lib/supabase";
 import { taskSchema } from "@/lib/tasks";
 import { z } from "zod";
@@ -9,11 +7,6 @@ import { z } from "zod";
 type TaskResult =
   | { ok: true }
   | { ok: false; error: string };
-
-function refreshTasks() {
-  revalidatePath("/studio");
-  revalidatePath("/studio/tasks");
-}
 
 export async function createTask(
   raw: unknown,
@@ -38,7 +31,6 @@ export async function createTask(
       error: "Could not create task. Refresh and check your tasks.",
     };
 
-  refreshTasks();
   return { ok: true };
 }
 
@@ -67,7 +59,6 @@ export async function updateTask(
   if (error || !data)
     return { ok: false, error: "Could not update task." };
 
-  refreshTasks();
   return { ok: true };
 }
 
@@ -108,7 +99,6 @@ export async function setTaskCompleted(
   if (error)
     return { ok: false, error: "Could not update task." };
 
-  refreshTasks();
   return { ok: true };
 }
 
@@ -133,6 +123,5 @@ export async function deleteTask(
   if (error)
     return { ok: false, error: "Could not delete task." };
 
-  refreshTasks();
   return { ok: true };
 }

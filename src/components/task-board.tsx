@@ -1,5 +1,6 @@
 
 "use client";
+import { invalidateStudio } from "./studio-data";
 
 import { useRef, useState } from "react";
 import type { FormEvent } from "react";
@@ -13,7 +14,7 @@ import {
 } from "@/app/task-actions";
 
 type Props = {
-  tasks: Task[];
+  tasks?: Task[];
   today: string;
 };
 
@@ -32,8 +33,8 @@ export default function TaskBoard({ tasks, today }: Props) {
 
   const createId = useRef<string | null>(null);
 
-  const active = tasks.filter((task) => !task.completed_at);
-  const completed = tasks.filter((task) => task.completed_at);
+  const active = (tasks ?? []).filter((task) => !task.completed_at);
+  const completed = (tasks ?? []).filter((task) => task.completed_at);
 
   function resetForm() {
     setDraft(emptyDraft);
@@ -44,7 +45,7 @@ export default function TaskBoard({ tasks, today }: Props) {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    if (busy) return;
+    if (busy || !tasks) return;
 
     setBusy(true);
     setError("");
@@ -65,6 +66,7 @@ export default function TaskBoard({ tasks, today }: Props) {
         return;
       }
 
+      invalidateStudio("tasks");
       resetForm();
     } catch {
       setError("Could not confirm the save. Check your tasks.");
@@ -95,6 +97,7 @@ export default function TaskBoard({ tasks, today }: Props) {
       });
 
       if (!result.ok) setError(result.error);
+      else invalidateStudio("tasks");
     } catch {
       setError("Could not change task status.");
     } finally {
@@ -113,8 +116,9 @@ export default function TaskBoard({ tasks, today }: Props) {
 
       if (!result.ok) {
         setError(result.error);
-      } else if (editingId === id) {
-        resetForm();
+      } else {
+        invalidateStudio("tasks");
+        if (editingId === id) resetForm();
       }
     } catch {
       setError("Could not delete task.");
@@ -128,9 +132,9 @@ export default function TaskBoard({ tasks, today }: Props) {
       <form onSubmit={submit} className="space-y-3">
         <h2>{editingId ? "Edit task" : "New task"}</h2>
 
-        <TaskFields draft={draft} onChange={setDraft} disabled={busy} />
+        <TaskFields draft={draft} onChange={setDraft} disabled={busy || !tasks} />
 
-        <button className="primary" disabled={busy}>
+        <button className="primary" disabled={busy || !tasks}>
           {busy
             ? "Saving..."
             : editingId
@@ -155,7 +159,7 @@ export default function TaskBoard({ tasks, today }: Props) {
         </p>
       )}
 
-      <section>
+      {tasks && <section>
         <h2>Active tasks ({active.length})</h2>
 
         {active.length === 0 && (
@@ -204,9 +208,9 @@ export default function TaskBoard({ tasks, today }: Props) {
             </div>
           </div>
         ))}
-      </section>
+      </section>}
 
-      <details>
+      {tasks && <details>
         <summary>Completed tasks ({completed.length})</summary>
 
         {completed.map((task) => (
@@ -222,7 +226,7 @@ export default function TaskBoard({ tasks, today }: Props) {
             </button>
           </div>
         ))}
-      </details>
+      </details>}
     </div>
   );
 }

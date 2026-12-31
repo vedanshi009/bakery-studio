@@ -1,4 +1,5 @@
 "use client";
+import { invalidateStudio } from "./studio-data";
 
 import { useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
@@ -36,6 +37,7 @@ function TaskReview({ initial, onSaved, onBusy }: {
     try {
       const result = await createTask(parsed.data);
       if (!result.ok) { setError(result.error); return; }
+      invalidateStudio("tasks");
       onSaved(parsed.data);
     } catch {
       setError("Could not confirm the save. This review item is retained. Check your tasks before retrying.");

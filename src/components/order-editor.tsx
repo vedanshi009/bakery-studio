@@ -1,4 +1,5 @@
 "use client";
+import { invalidateStudio } from "./studio-data";
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -541,6 +542,7 @@ export default function OrderEditor({
         setMessage(result.error);
         return;
       }
+      invalidateStudio("orders");
       discard();
       setDirty(false);
       setOrder({ ...next, revision: result.revision });
@@ -550,7 +552,7 @@ export default function OrderEditor({
         return;
       }
       if (isNew) router.replace(`/studio/orders/${next.id}`);
-      router.refresh();
+
     } catch {
       setMessage(
         voiceMode ? "Connection interrupted. This review item is retained. Retry saving." : "Connection interrupted. Your local draft is retained. Retry saving.",
@@ -594,7 +596,7 @@ export default function OrderEditor({
       setPendingTarget(null);
       setStatusRefresh(true);
       setStatusMessage("Status saved. Refreshing…");
-      router.refresh();
+      invalidateStudio("orders");
     } catch {
       setStatusMessage("Connection interrupted. Retry the same action or reload to check the order.");
     } finally {

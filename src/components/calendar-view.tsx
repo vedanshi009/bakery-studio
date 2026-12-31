@@ -1,7 +1,8 @@
 "use client";
 
-import { useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useMemo, useRef, type KeyboardEvent } from "react";
 import Link from "next/link";
+import { navigateTab } from "./navigation";
 import {
   buildMonthGrid,
   clampDateToMonth,
@@ -28,9 +29,9 @@ export default function CalendarView<TOrder extends Order>({
   today: string;
   initialDate?: string;
 }) {
-  const startDate = initialDate ?? today;
-  const [activeMonth, setActiveMonth] = useState(() => monthKey(startDate));
-  const [selectedDate, setSelectedDate] = useState(startDate);
+  // Next updates the search params for both replaceState and history traversal.
+  const selectedDate = initialDate ?? today;
+  const activeMonth = monthKey(selectedDate);
   const gridRef = useRef<HTMLDivElement>(null);
 
   const grouped = useMemo(
@@ -64,23 +65,11 @@ export default function CalendarView<TOrder extends Order>({
   function handleMonthChange(delta: number) {
     const nextMonth = shiftMonth(activeMonth, delta);
     const nextDate = clampDateToMonth(selectedDate, nextMonth);
-    setActiveMonth(nextMonth);
-    setSelectedDate(nextDate);
     syncUrl(nextDate);
   }
 
   function handleToday() {
-    setActiveMonth(monthKey(today));
-    setSelectedDate(today);
     syncUrl(today);
-  }
-
-  function handleSelectDate(date: string, inCurrentMonth: boolean) {
-    setSelectedDate(date);
-    if (!inCurrentMonth) {
-      setActiveMonth(monthKey(date));
-    }
-    syncUrl(date);
   }
 
   function handleGridKeyDown(
@@ -99,9 +88,6 @@ export default function CalendarView<TOrder extends Order>({
     }
     if (!nextDate) return;
     event.preventDefault();
-    const nextMonth = monthKey(nextDate);
-    if (nextMonth !== activeMonth) setActiveMonth(nextMonth);
-    setSelectedDate(nextDate);
     syncUrl(nextDate);
     focusDateCell(nextDate);
   }
@@ -222,9 +208,7 @@ export default function CalendarView<TOrder extends Order>({
                   .join(" ")}
                 aria-label={ariaParts.join(", ")}
                 aria-pressed={isSelected}
-                onClick={() =>
-                  handleSelectDate(cell.date, cell.inCurrentMonth)
-                }
+                onClick={() => syncUrl(cell.date)}
                 onKeyDown={(event) => handleGridKeyDown(event, cell.date)}
               >
                 <span className="calendar-day-num">{cell.day}</span>
@@ -381,7 +365,7 @@ export default function CalendarView<TOrder extends Order>({
                 return (
                   <Link
                     key={task.id}
-                    href="/studio/tasks"
+                    href="/studio/tasks" prefetch={false} onNavigate={event => navigateTab(event, "/studio/tasks")}
                     className={`calendar-item calendar-task ${isCompleted ? "is-complete" : ""}`}
                   >
                     <div className="row spread">

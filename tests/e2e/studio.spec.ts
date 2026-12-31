@@ -68,6 +68,45 @@ test("Chrome activates the notification service worker with browser permission",
     });
 });
 
+test("studio tabs reuse fresh orders and tasks across navigation and Back", async ({ page }) => {
+  const email = process.env.E2E_OWNER_EMAIL;
+  const password = process.env.E2E_OWNER_PASSWORD;
+  test.skip(!email || !password, "Requires the isolated test owner.");
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(email!);
+  await page.getByLabel("Password").fill(password!);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("heading", { name: "Today", exact: true })).toBeVisible({ timeout: 30_000 });
+
+  const reads: string[] = [];
+  page.on("request", request => {
+    const url = new URL(request.url());
+    if (url.pathname === "/studio/data" || url.searchParams.has("_rsc") &&
+        ["/studio", "/studio/orders", "/studio/tasks", "/studio/calendar"].includes(url.pathname))
+      reads.push(url.pathname);
+  });
+  for (const name of ["Orders", "Calendar", "Tasks", "Today"]) {
+    await page.locator("nav a").filter({ hasText: name }).click();
+    await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
+  }
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: "Tasks", exact: true })).toBeVisible();
+  await page.goForward();
+  await expect(page.getByRole("heading", { name: "Today", exact: true })).toBeVisible();
+  expect(reads).toEqual([]);
+
+  const date = "2024-02-29";
+  await page.goto("/studio/calendar?date=" + date);
+  const selected = page.locator('[data-date][aria-pressed="true"]');
+  await expect(selected).toHaveAttribute("data-date", date);
+  await page.locator("nav a").filter({ hasText: "Calendar" }).click();
+  await expect(selected).toHaveAttribute("data-date", localDate());
+  await page.goBack();
+  await expect(selected).toHaveAttribute("data-date", date);
+  await page.reload();
+  await expect(selected).toHaveAttribute("data-date", date);
+});
+
 test("authenticated synthetic multi-cake workflow and draft recovery", async ({
   page,
 }) => {

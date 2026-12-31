@@ -8,9 +8,9 @@ import tailwind from "@tailwindcss/postcss";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { addDays, localDate, newCake, newOrder } from "../src/lib/domain";
 import StudioLayout from "../src/app/studio/layout";
-import TodayPage from "../src/app/studio/page";
-import OrdersPage from "../src/app/studio/orders/page";
-import CalendarPage from "../src/app/studio/calendar/page";
+import TodayScreen from "../src/components/today-screen";
+import OrdersScreen from "../src/components/orders-screen";
+import CalendarScreen from "../src/components/calendar-screen";
 import SettingsPage from "../src/app/studio/settings/page";
 import OrderEditor from "../src/components/order-editor";
 import PaymentPanel from "../src/components/payment-panel";
@@ -104,6 +104,7 @@ vi.mock("@/lib/supabase", () => ({
   requireOwner: async () => ({
     user: { id: customer.id, email: "owner@example.invalid" },
     client: {
+      auth: { getClaims: async () => ({ data: { claims: { session_id: "fixture" } } }) },
       from: () => {
         const query = {
           select: () => query,
@@ -115,13 +116,7 @@ vi.mock("@/lib/supabase", () => ({
     },
   }),
 }));
-vi.mock("@/lib/orders", () => ({
-  listOrders: async () => fixtures,
-  listReminders: async () => [],
-}));
-vi.mock("@/lib/task-data", () => ({
-  getTasks: async () => [],
-}));
+vi.mock("@/lib/orders", () => ({ listReminders: async () => [] }));
 vi.mock("@/app/actions", () => ({
   saveOrder: vi.fn(), logout: vi.fn(), savePayment: vi.fn(), setCashOnDelivery: vi.fn(),
 }));
@@ -150,9 +145,9 @@ beforeAll(async () => {
     })
   ).css;
   const pages: Record<string, ReactNode> = {
-    today: await TodayPage(),
-    orders: await OrdersPage(),
-    calendar: await CalendarPage({}),
+    today: createElement(TodayScreen, { orders: fixtures, tasks: [], now: new Date() }),
+    orders: createElement(OrdersScreen, { orders: fixtures }),
+    calendar: createElement(CalendarScreen, { orders: fixtures, tasks: [], today }),
     editor: createElement(Fragment, null,
       createElement(OrderEditor, {
         initial: order,
