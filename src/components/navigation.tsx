@@ -2,11 +2,42 @@
 import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 
+const iconProps = {
+  width: "1em",
+  height: "1em",
+  viewBox: "0 0 24 24",
+  fill: "none",
+  stroke: "currentColor",
+  strokeWidth: 2,
+  strokeLinecap: "round",
+  strokeLinejoin: "round",
+  className: "inline-block align-middle",
+} as const;
+
+function ListTodo() {
+  return (
+    <svg {...iconProps}>
+      <rect x="3" y="5" width="6" height="6" rx="1" />
+      <path d="m3 17 2 2 4-4M13 6h8M13 12h8M13 18h8" />
+    </svg>
+  );
+}
+
+function BirthdayCake() {
+  return (
+    <svg {...iconProps}>
+      <path d="M5 10V7m7 3V7m7 3V7M5 4V3m7 1V3m7 1V3" />
+      <rect x="3" y="10" width="18" height="11" rx="2" />
+      <path d="M3 15q2.25 3 4.5 0t4.5 0 4.5 0 4.5 0" />
+    </svg>
+  );
+}
+
 const links = [
   { href: "/studio", label: "Today", icon: "◷" },
-  { href: "/studio/orders", label: "Orders", icon: "▤" },
+  { href: "/studio/orders", label: "Orders", icon: <BirthdayCake /> },
   { href: "/studio/calendar", label: "Calendar", icon: "◫" },
-  { href: "/studio/tasks", label: "Tasks", icon: "☑" },
+  { href: "/studio/tasks", label: "Tasks", icon: <ListTodo /> },
   { href: "/studio/payments", label: "Payments", icon: "₹" },
 ];
 function LinkLabel({ children }: { children: string }) {

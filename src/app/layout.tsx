@@ -25,7 +25,24 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: `
+          (() => {
+            const system = matchMedia("(prefers-color-scheme: dark)");
+            const root = document.documentElement;
+            try { root.dataset.preference = localStorage.getItem("cakewalk-theme") || "system"; } catch {}
+            function apply() {
+              const choice = root.dataset.preference;
+              document.documentElement.dataset.theme =
+                choice === "light" || choice === "dark" ? choice : system.matches ? "dark" : "light";
+            }
+            apply();
+            window.addEventListener("cakewalk-theme", apply);
+            system.addEventListener("change", apply);
+          })();
+        ` }} />
+      </head>
       <body>{children}</body>
     </html>
   );

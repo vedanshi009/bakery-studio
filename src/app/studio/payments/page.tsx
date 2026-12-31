@@ -16,7 +16,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
     .sort((a, b) => b.totals.outstandingPaise - a.totals.outstandingPaise);
   const visible = typeof customer === "string" ? customers.filter(c => c.key === customer) : customers;
   return <div className="fields">
-    <header className="page-heading"><p className="eyebrow">Studio ledger</p><h1>Payments</h1><p className="muted">Know what has come in and what is still due.</p></header>
+    <header className="page-heading"><h1>Payments</h1><p className="muted">Know what has come in and what is still due.</p></header>
     <section className="payment-hero"><span>Total outstanding</span><strong className="payment-balance">{formatPaymentAmount(totals.outstandingPaise)}</strong><div className="payment-metrics"><div><span>Received</span><strong>{formatPaymentAmount(totals.receivedPaise)}</strong></div><div><span>Price pending</span><strong>{totals.pendingPriceOrders} orders</strong></div></div></section>
     <h2>{typeof customer === "string" ? "Customer payment history" : "By customer"}</h2>
     {typeof customer === "string" && <Link className="text-button" href="/studio/payments">← All customers</Link>}

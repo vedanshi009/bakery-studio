@@ -493,7 +493,7 @@ h3 {
   color: var(--muted);
   min-width: 0;
 }
-input:not([type="checkbox"]),
+input:not([type="checkbox"], [name="theme"]),
 select,
 textarea {
   width: 100%;
@@ -1367,10 +1367,11 @@ input[type="checkbox"] {
 
 .studio-header { padding-block: calc(.5rem + env(safe-area-inset-top)) .5rem; }
 .brand .brand-mark {
-  width: 8.25rem;
-  height: 4.5rem;
-  background: url("/Cake%20Walk%20Cupcake%20Logo.png") center / 146% auto no-repeat;
-  border-radius: 0;
+  width: clamp(6rem, 30vw, 8rem);
+  aspect-ratio: 2;
+  background: #fffaef url("/Cake%20Walk%20Cupcake%20Logo.png") center / 132% auto no-repeat;
+  border-radius: .75rem;
+  box-shadow: inset 0 0 0 1px var(--line);
   font-size: 0;
   margin: 0;
 }
@@ -1380,8 +1381,50 @@ input[type="checkbox"] {
 }
 .studio-suffix {
   color: var(--green);
-  font: 500 1rem "Fraunces Variable", Georgia, serif;
-  letter-spacing: .01em;
+  font: 550 1.125rem "Fraunces Variable", Georgia, serif;
+  letter-spacing: -.025em;
+}
+@media (max-width: 380px) {
+  .studio-header { gap: .35rem; }
+  .studio-header .brand { gap: .3rem; }
+  .secondary-settings-link span:last-child { display: none; }
+}
+.theme-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem;
+  margin-top: .75rem;
+}
+.theme-options label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  position: relative;
+  min-height: 48px;
+  cursor: pointer;
+  border: 1px solid var(--line);
+  border-radius: .65rem;
+}
+.theme-options input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.theme-options label:has(:checked) {
+  background: var(--positive);
+  color: var(--green);
+  border-color: currentColor;
+  font-weight: 600;
+}
+.theme-options label:has(:focus-visible) { outline: 3px solid var(--green); }
+.settings-list summary {
+  cursor: pointer;
+  color: var(--green);
+  padding-block: .65rem;
 }
 h1, h2 {
   font-weight: 550;
@@ -1431,8 +1474,7 @@ h1, h2 {
   html:has(.save-footer) { scroll-padding-bottom: calc(var(--nav-clearance) + 8rem); }
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
+:root[data-theme="dark"] {
     color-scheme: dark;
     --paper: #211a1e;
     --surface: #30262b;
@@ -1448,7 +1490,5 @@ h1, h2 {
     --negative: #4b2830;
     --selection: #50263a;
     --warning: #ffce94;
-  }
-  body { background-image: radial-gradient(#ffedd40a .65px, transparent .9px); }
-  .brand .brand-mark { background-color: #fffaef; border-radius: .6rem; }
 }
+:root[data-theme="dark"] body { background-image: radial-gradient(#ffedd40a .65px, transparent .9px); }

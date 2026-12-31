@@ -45,7 +45,7 @@ export function RemoteNotificationTest({ devices }: { devices: TestDevice[] }) {
   }
   return (
     <section className="panel">
-      <h2>Test a registered phone remotely</h2>
+      <h2>Test another device</h2>
       <p className="muted">
         Enable notifications on the phone, close the app and lock its screen.
         Sign in on another device, refresh this page and send a test to the
@@ -61,15 +61,18 @@ export function RemoteNotificationTest({ devices }: { devices: TestDevice[] }) {
                 timeZone: "Asia/Kolkata",
               })}
             </p>
-            {device.last_accepted_at && (
-              <p className="muted">
-                Last provider acceptance:{" "}
-                {new Date(device.last_accepted_at).toLocaleString("en-IN", {
-                  timeZone: "Asia/Kolkata",
-                })}
-              </p>
-            )}
-            {device.last_error && <p className="error">{device.last_error}</p>}
+            <details>
+              <summary>Delivery details</summary>
+              {device.last_accepted_at && (
+                <p className="muted">
+                  Last provider acceptance:{" "}
+                  {new Date(device.last_accepted_at).toLocaleString("en-IN", {
+                    timeZone: "Asia/Kolkata",
+                  })}
+                </p>
+              )}
+              {device.last_error && <p className="error">{device.last_error}</p>}
+            </details>
             <button
               className="secondary"
               type="button"
@@ -185,14 +188,13 @@ export default function NotificationTest({ publicKey }: { publicKey: string }) {
   }
   return (
     <section className="panel">
-      <h2>Phone notification test</h2>
+      <h2>Phone notifications</h2>
       <p className="muted">
-        Permission: {permission}.{" "}
-        {subscribed ? "Browser subscription exists." : "Device not subscribed."}
-      </p>
-      <p>
-        Enable notifications, send a test to this phone and check the lock
-        screen. This is a feasibility prototype.
+        {permission === "denied"
+          ? "Notifications are blocked in your browser settings."
+          : permission !== "granted" && permission !== "default"
+            ? permission
+            : subscribed ? "Notifications enabled on this device." : "Notifications off on this device."}
       </p>
       <button
         type="button"

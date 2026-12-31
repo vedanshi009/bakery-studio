@@ -5,7 +5,7 @@ import { extractVoiceProposal } from "@/app/voice-actions";
 import type { ExtractionProposal } from "@/lib/extraction";
 import type { Customer } from "@/lib/domain";
 import VoiceReview from "@/components/voice-review";
-import { MAX_VOICE_ITEMS, TOO_MANY_VOICE_ITEMS } from "@/lib/voice-capture";
+import { TOO_MANY_VOICE_ITEMS } from "@/lib/voice-capture";
 import { UNSUPPORTED_INTENT_ERROR } from "@/lib/extraction";
 import {
   MAX_RECORDING_SECONDS,
@@ -170,7 +170,6 @@ export default function VoiceCapture({ customers, ownerId, onActiveChange }: {
     <section className="voice-preview voice-capture" aria-labelledby="voice-capture-heading">
       <div>
         <h2 id="voice-capture-heading">Speak your orders or tasks</h2>
-        <p>Hindi, English or Hinglish · up to {MAX_RECORDING_SECONDS} seconds · up to {MAX_VOICE_ITEMS} orders or tasks. Audio is sent to Gemini for processing.</p>
       </div>
       {state.kind === "idle" && (
         <button type="button" className="primary" onClick={() => void start()}>
