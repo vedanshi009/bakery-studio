@@ -9,25 +9,16 @@ import Link from "next/link";
 
 export default async function SettingsPage() {
   const { user, client } = await requireOwner();
-  const [reminders, { data: devices, error }] = await Promise.all([
+  const [upcoming, { data: devices, error }] = await Promise.all([
     listReminders(),
     client
       .from("push_subscriptions")
-      .select("endpoint,created_at,last_accepted_at,last_error")
+      .select("endpoint,created_at")
       .eq("user_id", user.id)
       .eq("active", true)
       .order("created_at"),
   ]);
   if (error) throw new Error("Unable to load registered devices.");
-  const now = new Date();
-  const upcoming = [];
-  const history = [];
-  for (const reminder of reminders) {
-    if (["pending", "claimed"].includes(reminder.state) && new Date(reminder.scheduled_at) >= now)
-      upcoming.push(reminder);
-    else history.push(reminder);
-  }
-  upcoming.reverse();
   return (
     <>
       <div className="page-heading">
@@ -51,12 +42,6 @@ export default async function SettingsPage() {
             ) : (
               <p className="muted">No upcoming reminders.</p>
             )}
-            {history.length > 0 && (
-              <details>
-                <summary>Reminder history</summary>
-                {history.map((r) => <ReminderRow key={r.id} reminder={r} historical />)}
-              </details>
-            )}
           </section>
           <section className="panel">
             <h2>Account</h2>
@@ -71,10 +56,8 @@ export default async function SettingsPage() {
 
 function ReminderRow({
   reminder: r,
-  historical = false,
 }: {
   reminder: Awaited<ReturnType<typeof listReminders>>[number];
-  historical?: boolean;
 }) {
   return (
     <div className="reminder-row">
@@ -102,9 +85,6 @@ function ReminderRow({
           timeStyle: "short",
         }).format(new Date(r.scheduled_at))}
       </p>
-      {historical && (
-        <p className="muted">{r.state}{r.last_error ? " - " + r.last_error : ""}</p>
-      )}
     </div>
   );
 }

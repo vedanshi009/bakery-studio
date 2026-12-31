@@ -22,8 +22,6 @@ async function requestPush(body: unknown) {
 type TestDevice = {
   endpoint: string;
   created_at: string;
-  last_accepted_at: string | null;
-  last_error: string | null;
 };
 export function RemoteNotificationTest({ devices }: { devices: TestDevice[] }) {
   const [busy, setBusy] = useState<string | null>(null);
@@ -61,18 +59,6 @@ export function RemoteNotificationTest({ devices }: { devices: TestDevice[] }) {
                 timeZone: "Asia/Kolkata",
               })}
             </p>
-            <details>
-              <summary>Delivery details</summary>
-              {device.last_accepted_at && (
-                <p className="muted">
-                  Last provider acceptance:{" "}
-                  {new Date(device.last_accepted_at).toLocaleString("en-IN", {
-                    timeZone: "Asia/Kolkata",
-                  })}
-                </p>
-              )}
-              {device.last_error && <p className="error">{device.last_error}</p>}
-            </details>
             <button
               className="secondary"
               type="button"

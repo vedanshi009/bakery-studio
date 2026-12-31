@@ -77,6 +77,8 @@ export async function listOrders(activeOnly = false) {
     let query = client
       .from("orders")
       .select(orderSelection)
+      .eq("reminders.kind", "urgent")
+      .neq("reminders.state", "invalidated")
       .order("id")
       .range(offset, offset + pageSize - 1);
     if (activeOnly)
@@ -98,6 +100,8 @@ export async function getOrder(id: string) {
   const { data, error } = await client
     .from("orders")
     .select(orderSelection)
+    .eq("reminders.kind", "urgent")
+    .neq("reminders.state", "invalidated")
     .eq("id", id)
     .maybeSingle();
   if (error) throw new Error("Could not load this order. Please try again.");
@@ -125,10 +129,10 @@ export async function listReminders() {
   const { client } = await requireOwner();
   const { data, error } = await client
     .from("reminders")
-    .select(
-      "id,order_id,kind,scheduled_at,state,accepted_at,acknowledged_at,last_error",
-    )
-    .order("scheduled_at", { ascending: false });
+    .select("id,order_id,kind,scheduled_at")
+    .in("state", ["pending", "claimed"])
+    .gte("scheduled_at", new Date().toISOString())
+    .order("scheduled_at", { ascending: true });
   if (error) throw new Error("Could not load scheduled reminders.");
   return data;
 }
